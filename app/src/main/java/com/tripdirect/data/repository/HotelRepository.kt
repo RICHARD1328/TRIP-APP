@@ -63,6 +63,18 @@ class MockHotelRepository : HotelRepository {
         )
     )
 
+    private val api: com.tripdirect.data.network.GooglePlacesApi? by lazy {
+        try {
+            retrofit2.Retrofit.Builder()
+                .baseUrl("https://places.googleapis.com/")
+                .addConverterFactory(retrofit2.converter.gson.GsonConverterFactory.create())
+                .build()
+                .create(com.tripdirect.data.network.GooglePlacesApi::class.java)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     override suspend fun searchHotels(
         destination: String,
         checkIn: String,
@@ -71,19 +83,69 @@ class MockHotelRepository : HotelRepository {
         children: Int,
         rooms: Int
     ): List<Hotel> {
-        delay(600) // Mock network delay
         val lowerDest = destination.lowercase().trim()
         if (lowerDest.isEmpty()) return emptyList()
 
-        return mockHotels.filter {
+        val localMatches = mockHotels.filter {
             it.destination.lowercase().contains(lowerDest) ||
             it.location.lowercase().contains(lowerDest) ||
             it.name.lowercase().contains(lowerDest)
         }
+
+        val apiKey = com.tripdirect.BuildConfig.PLACES_API_KEY.ifBlank { com.tripdirect.BuildConfig.MAPS_API_KEY }
+        val placesApi = api
+        if (apiKey.isNotBlank() && placesApi != null) {
+            try {
+                val response = placesApi.searchPlaces(
+                    apiKey = apiKey,
+                    request = com.tripdirect.data.network.TextSearchRequest(textQuery = "Hotels in $destination")
+                )
+                if (response.isSuccessful) {
+                    val places = response.body()?.places ?: emptyList()
+                    val googleHotels = places.mapIndexed { idx, dto ->
+                        val photo = dto.photos?.firstOrNull()
+                        val photoUrl = photo?.name?.let {
+                            com.tripdirect.data.network.GooglePlacesPhotoHelper.buildPhotoUrl(it, apiKey, 600)
+                        }
+                        Hotel(
+                            id = dto.id ?: "google_hotel_${destination.lowercase()}_$idx",
+                            name = dto.displayName?.text ?: "Hotel in $destination",
+                            destination = destination,
+                            location = dto.formattedAddress ?: "$destination, India",
+                            description = "Discovered via Google Places. Rated ${dto.rating ?: 4.4} ⭐ (${dto.userRatingCount ?: 25}+ reviews). Transparent Pricing: Prices vary — check current availability.",
+                            rating = dto.rating ?: 4.3,
+                            reviewCount = dto.userRatingCount ?: 50,
+                            pricePerNight = 2200,
+                            imageRes = null,
+                            vectorIcon = Icons.Default.Hotel,
+                            distanceFromCenter = 1.0,
+                            facilities = listOf("Free Wi-Fi", "Parking", "Google Verified"),
+                            roomType = "Standard Room",
+                            cancellationPolicy = "Check hotel policy upon booking.",
+                            breakfastIncluded = false,
+                            isFavorite = false,
+                            placeId = dto.id,
+                            photoUrl = photoUrl
+                        )
+                    }
+                    if (googleHotels.isNotEmpty()) {
+                        val localNames = localMatches.map { it.name.lowercase() }.toSet()
+                        val newGoogle = googleHotels.filter { it.name.lowercase() !in localNames }
+                        return localMatches + newGoogle
+                    }
+                }
+            } catch (_: Exception) {
+                // If Google Places fails or is disabled in Cloud Console, return local matches safely
+            }
+        }
+
+        delay(300) // Small UI response delay if no network
+        return localMatches
     }
 
     override suspend fun getHotelById(id: String): Hotel? {
-        delay(300)
+        delay(150)
         return mockHotels.find { it.id == id }
     }
 }
+

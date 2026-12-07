@@ -17,7 +17,9 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
@@ -28,7 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.tripdirect.BuildConfig
 import com.tripdirect.ui.components.route.FilterChipsRow
+import com.tripdirect.ui.components.route.GoogleRouteMapView
 import com.tripdirect.ui.components.route.LocationBottomSheet
 import com.tripdirect.ui.components.route.MockMapView
 import com.tripdirect.ui.components.route.OptimizationBanner
@@ -65,6 +69,7 @@ fun RouteMapScreen(
     val isSaved by viewModel.isSaved.collectAsState()
 
     var isSearchActive by remember { mutableStateOf(false) }
+    var useGoogleMap by remember { mutableStateOf(BuildConfig.MAPS_API_KEY.isNotBlank()) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(statusMessage) {
@@ -112,6 +117,14 @@ fun RouteMapScreen(
                         }
                     },
                     actions = {
+                        if (BuildConfig.MAPS_API_KEY.isNotBlank()) {
+                            IconButton(onClick = { useGoogleMap = !useGoogleMap }) {
+                                Icon(
+                                    imageVector = if (useGoogleMap) Icons.Default.LocationOn else Icons.Default.Explore,
+                                    contentDescription = if (useGoogleMap) "Switch to Schematic View" else "Switch to Google Maps"
+                                )
+                            }
+                        }
                         IconButton(onClick = { isSearchActive = !isSearchActive }) {
                             Icon(if (isSearchActive) Icons.Default.Close else Icons.Default.Search, contentDescription = "Search")
                         }
@@ -246,16 +259,28 @@ fun RouteMapScreen(
                         )
                     }
                 } else {
-                    MockMapView(
-                        route = route,
-                        selectedLocation = selectedLocation,
-                        userLocation = userLocation,
-                        onLocationClick = { viewModel.selectLocation(it) },
-                        onEnableUserLocation = { viewModel.enableLocationPermission() },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                    )
+                    if (useGoogleMap && BuildConfig.MAPS_API_KEY.isNotBlank()) {
+                        GoogleRouteMapView(
+                            route = route,
+                            selectedLocation = selectedLocation,
+                            userLocation = userLocation,
+                            onLocationClick = { viewModel.selectLocation(it) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        )
+                    } else {
+                        MockMapView(
+                            route = route,
+                            selectedLocation = selectedLocation,
+                            userLocation = userLocation,
+                            onLocationClick = { viewModel.selectLocation(it) },
+                            onEnableUserLocation = { viewModel.enableLocationPermission() },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        )
+                    }
                 }
 
                 val currentRoute = route

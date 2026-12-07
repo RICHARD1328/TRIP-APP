@@ -53,5 +53,9 @@ data class NominatimSearchResultItem(
     val latitude: Double,
     val longitude: Double,
     val category: String,
-    val type: String
+    val type: String,
+    val placeId: String? = null,
+    val rating: Double? = null,
+    val photoUrl: String? = null
 )
+

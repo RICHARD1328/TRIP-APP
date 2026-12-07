@@ -14,10 +14,17 @@ data class TextSearchResponse(
     @SerializedName("places") val places: List<PlaceDto>?
 )
 
+data class LatLngDto(
+    @SerializedName("latitude") val latitude: Double? = null,
+    @SerializedName("longitude") val longitude: Double? = null
+)
+
 data class PlaceDto(
     @SerializedName("id") val id: String?,
     @SerializedName("displayName") val displayName: DisplayNameDto?,
     @SerializedName("formattedAddress") val formattedAddress: String?,
+    @SerializedName("location") val location: LatLngDto? = null,
+    @SerializedName("types") val types: List<String>? = null,
     @SerializedName("rating") val rating: Double?,
     @SerializedName("userRatingCount") val userRatingCount: Int?,
     @SerializedName("photos") val photos: List<PhotoDto>?,
@@ -47,7 +54,7 @@ interface GooglePlacesApi {
     @POST("v1/places:searchText")
     suspend fun searchPlaces(
         @Header("X-Goog-Api-Key") apiKey: String,
-        @Header("X-Goog-FieldMask") fieldMask: String = "places.id,places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.photos,places.googleMapsUri",
+        @Header("X-Goog-FieldMask") fieldMask: String = "places.id,places.displayName,places.formattedAddress,places.location,places.types,places.rating,places.userRatingCount,places.photos,places.googleMapsUri",
         @Body request: TextSearchRequest
     ): Response<TextSearchResponse>
 }

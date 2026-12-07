@@ -301,7 +301,7 @@ fun ServerSettingsScreen(
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9))
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2E1E))
                         ) {
                             Row(
                                 modifier = Modifier.padding(14.dp),
@@ -310,7 +310,7 @@ fun ServerSettingsScreen(
                                 Icon(
                                     imageVector = Icons.Default.CheckCircle,
                                     contentDescription = null,
-                                    tint = Color(0xFF2E7D32),
+                                    tint = Color(0xFF81C784),
                                     modifier = Modifier.size(24.dp)
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
@@ -318,12 +318,12 @@ fun ServerSettingsScreen(
                                     Text(
                                         text = "Connection Successful",
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF1B5E20)
+                                        color = Color(0xFF81C784)
                                     )
                                     Text(
                                         text = result.message,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = Color(0xFF2E7D32)
+                                        color = Color(0xFFA5D6A7)
                                     )
                                 }
                             }

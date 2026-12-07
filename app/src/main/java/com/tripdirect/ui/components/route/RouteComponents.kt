@@ -28,6 +28,15 @@ import com.tripdirect.data.model.LocationType
 import com.tripdirect.data.model.RouteOptimizationResult
 import com.tripdirect.data.model.TransportMode
 import com.tripdirect.data.model.TripRoute
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapProperties
+import com.google.maps.android.compose.MapUiSettings
+import com.google.maps.android.compose.Marker
+import com.google.maps.android.compose.MarkerState
+import com.google.maps.android.compose.Polyline
+import com.google.maps.android.compose.rememberCameraPositionState
 
 @Composable
 fun MockMapView(
@@ -58,7 +67,7 @@ fun MockMapView(
 
     BoxWithConstraints(
         modifier = modifier
-            .background(Color(0xFFEFEFEF))
+            .background(Color(0xFF1E1E24))
             .clip(RoundedCornerShape(0.dp))
     ) {
         val width = maxWidth.value
@@ -70,8 +79,8 @@ fun MockMapView(
         val minY = allPoints.minOf { it.longitude }
         val maxY = allPoints.maxOf { it.longitude }
 
-        val rangeX = (maxX - minX).coerceAtLeast(1.0)
-        val rangeY = (maxY - minY).coerceAtLeast(1.0)
+        val rangeX = (maxX - minX).let { if (it < 0.0001) 0.01 else it }
+        val rangeY = (maxY - minY).let { if (it < 0.0001) 0.01 else it }
 
         val padding = 50f / zoomLevel
 
@@ -89,12 +98,12 @@ fun MockMapView(
             val gridSpacing = 60f * density
             var x = 0f
             while (x < size.width) {
-                drawLine(Color.LightGray.copy(alpha = 0.4f), Offset(x, 0f), Offset(x, size.height), 1f)
+                drawLine(Color.DarkGray.copy(alpha = 0.3f), Offset(x, 0f), Offset(x, size.height), 1f)
                 x += gridSpacing
             }
             var y = 0f
             while (y < size.height) {
-                drawLine(Color.LightGray.copy(alpha = 0.4f), Offset(0f, y), Offset(size.width, y), 1f)
+                drawLine(Color.DarkGray.copy(alpha = 0.3f), Offset(0f, y), Offset(size.width, y), 1f)
                 y += gridSpacing
             }
 
@@ -197,6 +206,74 @@ fun MockMapView(
             ) {
                 Icon(Icons.Default.CropFree, contentDescription = "Fit Route")
             }
+        }
+    }
+}
+
+@Composable
+fun GoogleRouteMapView(
+    route: TripRoute?,
+    selectedLocation: LocationPoint?,
+    userLocation: LocationPoint?,
+    onLocationClick: (LocationPoint) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (route == null || route.locations.isEmpty()) {
+        Box(modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator()
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("Loading Google Maps...", style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        return
+    }
+
+    val firstLoc = route.locations.first()
+    val cameraPositionState = rememberCameraPositionState {
+        position = CameraPosition.fromLatLngZoom(LatLng(firstLoc.latitude, firstLoc.longitude), 12.5f)
+    }
+
+    LaunchedEffect(selectedLocation) {
+        selectedLocation?.let {
+            cameraPositionState.position = CameraPosition.fromLatLngZoom(LatLng(it.latitude, it.longitude), 14.5f)
+        }
+    }
+
+    val polylinePoints = route.locations.map { LatLng(it.latitude, it.longitude) }
+
+    GoogleMap(
+        modifier = modifier,
+        cameraPositionState = cameraPositionState,
+        properties = MapProperties(isMyLocationEnabled = false),
+        uiSettings = MapUiSettings(zoomControlsEnabled = true, myLocationButtonEnabled = false)
+    ) {
+        if (polylinePoints.size > 1) {
+            Polyline(
+                points = polylinePoints,
+                color = MaterialTheme.colorScheme.primary,
+                width = 10f
+            )
+        }
+
+        route.locations.forEach { loc ->
+            Marker(
+                state = MarkerState(position = LatLng(loc.latitude, loc.longitude)),
+                title = loc.name,
+                snippet = "${loc.type.name} • ${loc.address}",
+                onClick = {
+                    onLocationClick(loc)
+                    false
+                }
+            )
+        }
+
+        userLocation?.let { uLoc ->
+            Marker(
+                state = MarkerState(position = LatLng(uLoc.latitude, uLoc.longitude)),
+                title = "My Location",
+                snippet = "Current Location"
+            )
         }
     }
 }

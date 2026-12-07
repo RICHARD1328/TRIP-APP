@@ -29,7 +29,7 @@ object ApiClient {
     private val lock = Any()
 
     @Volatile
-    private var currentBaseUrl: String = UserPreferencesManager.DEFAULT_BACKEND_URL
+    private var currentBaseUrl: String = UserPreferencesManager.getDefaultBackendUrl()
 
     @Volatile
     private var retrofitInstance: Retrofit? = null
@@ -39,9 +39,9 @@ object ApiClient {
 
     private val okHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
-            .writeTimeout(20, TimeUnit.SECONDS)
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(90, TimeUnit.SECONDS)
+            .writeTimeout(60, TimeUnit.SECONDS)
             .build()
     }
 

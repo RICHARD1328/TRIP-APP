@@ -19,5 +19,8 @@ data class Hotel(
     val roomType: String,
     val cancellationPolicy: String,
     val breakfastIncluded: Boolean,
-    val isFavorite: Boolean
+    val isFavorite: Boolean,
+    val placeId: String? = null,
+    val photoUrl: String? = null
 )
+

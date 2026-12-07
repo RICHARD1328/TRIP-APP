@@ -53,11 +53,19 @@ fun HotelCard(
                     .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
-                if (hotel.vectorIcon != null) {
+                if (hotel.photoUrl != null) {
+                    coil.compose.AsyncImage(
+                        model = hotel.photoUrl,
+                        contentDescription = hotel.name,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else if (hotel.vectorIcon != null) {
                     Icon(imageVector = hotel.vectorIcon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp))
                 } else {
-                    Text("Image", color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("Hotel", color = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
+
                 
                 IconButton(
                     onClick = onFavoriteClick,

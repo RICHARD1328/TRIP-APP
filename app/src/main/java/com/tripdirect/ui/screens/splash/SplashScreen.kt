@@ -30,10 +30,15 @@ fun SplashScreen(
         }
     }
 
-    Box(
+    androidx.compose.material3.Surface(
         modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
+        color = androidx.compose.material3.MaterialTheme.colorScheme.background
     ) {
-        TripDirectLogo()
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            TripDirectLogo()
+        }
     }
 }

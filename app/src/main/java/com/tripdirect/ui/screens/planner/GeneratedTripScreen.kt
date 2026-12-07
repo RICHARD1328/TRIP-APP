@@ -36,13 +36,16 @@ fun GeneratedTripScreen(
 
     if (plan == null) {
         // Fallback if accessed without data
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("No trip data found.")
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("No trip data found.", color = MaterialTheme.colorScheme.onBackground)
+            }
         }
         return
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Text("Your Trip is Ready! 🎉") },
@@ -54,7 +57,10 @@ fun GeneratedTripScreen(
             )
         },
         bottomBar = {
-            Surface(tonalElevation = 8.dp) {
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 8.dp
+            ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = onNavigateToEdit, modifier = Modifier.weight(1f)) {

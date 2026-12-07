@@ -199,13 +199,13 @@ fun PackageComparisonCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFFE8F5E9))
+                    .background(Color(0xFF1B2E1E))
                     .padding(12.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Potential Saving", fontSize = 12.sp, color = Color(0xFF2E7D32))
-                    Text("₹3,500", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF2E7D32))
+                    Text("Potential Saving", fontSize = 12.sp, color = Color(0xFFA5D6A7))
+                    Text("₹3,500", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF81C784))
                 }
             }
             

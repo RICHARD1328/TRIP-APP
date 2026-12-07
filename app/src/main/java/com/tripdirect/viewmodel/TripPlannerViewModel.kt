@@ -107,6 +107,10 @@ class TripPlannerViewModel(
     fun setTravelers(count: Int) { if (count > 0) _travelers.value = count }
     fun setBudget(b: String) { _budget.value = b }
     
+    fun setInterests(interests: Set<String>) {
+        _interests.value = interests
+    }
+
     fun toggleInterest(interest: String) {
         val current = _interests.value.toMutableSet()
         if (current.contains(interest)) current.remove(interest) else current.add(interest)
@@ -168,19 +172,34 @@ class TripPlannerViewModel(
             _tripPlan.value = null
             _navigationEvent.value = null
 
-            // Simulate Steps
-            val steps = PlanningStep.values()
-            for (step in steps) {
-                _planningStep.value = step
-                delay(400) // UI animation delay
+            // Animate progress steps concurrently without blocking actual network execution
+            val progressJob = launch {
+                val inProgressSteps = listOf(
+                    PlanningStep.ANALYZING_PREFERENCES,
+                    PlanningStep.FINDING_PLACES,
+                    PlanningStep.FINDING_HOTELS,
+                    PlanningStep.FINDING_TRANSPORT,
+                    PlanningStep.OPTIMIZING_ROUTE,
+                    PlanningStep.CALCULATING_BUDGET,
+                    PlanningStep.GENERATING_ITINERARY
+                )
+                for (step in inProgressSteps) {
+                    _planningStep.value = step
+                    delay(700)
+                }
             }
 
             try {
                 val plan = repository.generateTripPlan(request)
+                progressJob.cancel()
+                _planningStep.value = PlanningStep.COMPLETED
                 _tripPlan.value = plan
+                _isGenerating.value = false
                 _navigationEvent.value = plan.id
                 onComplete()
             } catch (e: Exception) {
+                progressJob.cancel()
+                _isGenerating.value = false
                 val netErr = com.tripdirect.util.NetworkErrorState.fromThrowable(e)
                 _networkError.value = netErr
                 _errorMessage.value = if (netErr.isOffline) {
@@ -219,8 +238,10 @@ class TripPlannerViewModel(
             try {
                 val modified = repository.modifyTrip(plan, instruction)
                 _tripPlan.value = modified
+                _isGenerating.value = false
                 _navigationEvent.value = modified.id
             } catch (e: Exception) {
+                _isGenerating.value = false
                 _errorMessage.value = "Unable to modify your trip right now. Please try again."
                 _navigationEvent.value = null
             } finally {

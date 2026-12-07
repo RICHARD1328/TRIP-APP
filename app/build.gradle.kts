@@ -12,8 +12,13 @@ val localPropertiesFile = rootProject.file("local.properties")
 if (localPropertiesFile.exists()) {
     localPropertiesFile.inputStream().use { localProperties.load(it) }
 }
-val mapsApiKey = localProperties.getProperty("MAPS_API_KEY") ?: localProperties.getProperty("PLACES_API_KEY") ?: ""
-val placesApiKey = localProperties.getProperty("PLACES_API_KEY") ?: mapsApiKey
+val mapsApiKey = localProperties.getProperty("GOOGLE_MAPS_API_KEY")
+    ?: localProperties.getProperty("MAPS_API_KEY")
+    ?: localProperties.getProperty("PLACES_API_KEY")
+    ?: ""
+val placesApiKey = localProperties.getProperty("PLACES_API_KEY")
+    ?: localProperties.getProperty("GOOGLE_MAPS_API_KEY")
+    ?: mapsApiKey
 
 android {
     namespace = "com.tripdirect"
@@ -117,4 +122,8 @@ dependencies {
   // Google Maps SDK & Maps Compose
   implementation(libs.maps.compose)
   implementation(libs.play.services.maps)
+
+  // Google Places SDK for Android (New)
+  implementation("com.google.android.libraries.places:places:3.5.0")
 }
+

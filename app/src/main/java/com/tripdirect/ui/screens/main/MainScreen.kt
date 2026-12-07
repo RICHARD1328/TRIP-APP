@@ -3,6 +3,7 @@ package com.tripdirect.ui.screens.main
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,12 +29,14 @@ import com.tripdirect.viewmodel.TripPlannerViewModel
 fun MainScreen(
     homeViewModel: HomeViewModel,
     exploreViewModel: ExplorePlacesViewModel,
+    plannerViewModel: TripPlannerViewModel = viewModel(),
     onNavigateToSearch: () -> Unit,
     onNavigateToDestination: (String) -> Unit,
     onNavigateToPlaceDetails: (String) -> Unit,
     onNavigateToAttraction: (String) -> Unit,
     onNavigateToHotel: (String) -> Unit,
     onNavigateToPlanner: () -> Unit,
+    onNavigateToPlanningProgress: () -> Unit = onNavigateToPlanner,
     onNavigateToBudget: () -> Unit,
     onNavigateToHotelsSearch: () -> Unit,
     onNavigateToTransportSearch: () -> Unit,
@@ -42,10 +45,10 @@ fun MainScreen(
     onNavigateToServerSettings: () -> Unit = {}
 ) {
     var currentRoute by rememberSaveable { mutableStateOf("home") }
-    val plannerViewModel: TripPlannerViewModel = viewModel()
     val profileViewModel: ProfileViewModel = viewModel()
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             TripDirectBottomNavigation(
                 currentRoute = currentRoute,
@@ -95,7 +98,8 @@ fun MainScreen(
                     AITripPlannerScreen(
                         viewModel = plannerViewModel,
                         onNavigateBack = { currentRoute = "home" },
-                        onNavigateToComparison = onNavigateToComparison
+                        onNavigateToComparison = onNavigateToComparison,
+                        onGenerate = onNavigateToPlanningProgress
                     )
                 }
                 "profile" -> {

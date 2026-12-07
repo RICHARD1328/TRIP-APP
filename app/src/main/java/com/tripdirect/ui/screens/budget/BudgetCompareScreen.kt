@@ -116,12 +116,12 @@ fun BudgetCompareScreen(
                 Spacer(modifier = Modifier.height(24.dp))
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9))
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2E1E))
                 ) {
                     Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Potential Difference", style = MaterialTheme.typography.titleMedium, color = Color(0xFF2E7D32))
+                        Text("Potential Difference", style = MaterialTheme.typography.titleMedium, color = Color(0xFFA5D6A7))
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text("₹${packageTotal - result.total}", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                        Text("₹${packageTotal - result.total}", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold, color = Color(0xFF81C784))
                     }
                 }
             }

@@ -20,8 +20,13 @@ class MainActivity : ComponentActivity() {
 
     enableEdgeToEdge()
     setContent {
-      TripDirectTheme {
-        AppNavigation()
+      TripDirectTheme(darkTheme = true, dynamicColor = false) {
+        Surface(
+          modifier = Modifier.fillMaxSize(),
+          color = MaterialTheme.colorScheme.background
+        ) {
+          AppNavigation()
+        }
       }
     }
   }

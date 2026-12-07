@@ -70,19 +70,61 @@ class DestinationDataIntegrityTest {
             assertNotNull("Social content should be non-null for ${dest.id}", dest.socialContent)
         }
 
-        // Specific checks for key destinations
+        // Specific checks for all key destinations
+        destinations.forEach { dest ->
+            assertTrue("Every destination must have at least 4 attractions (${dest.id})", dest.popularAttractions.size >= 4)
+            dest.popularAttractions.forEach { attr ->
+                assertFalse("Attraction name must not be blank in ${dest.id}", attr.name.isBlank())
+                assertFalse("Attraction category must not be blank in ${dest.id}", attr.category.isBlank())
+                assertFalse("Attraction description must not be blank in ${dest.id}", attr.description.isBlank())
+                assertFalse("Attraction image must not be blank in ${dest.id}", attr.imageUrl.isBlank())
+                assertTrue("Attraction rating must be > 0 in ${dest.id}", attr.rating > 0.0)
+            }
+        }
+
+        val ooty = destinations.first { it.id == "ooty" }
+        assertEquals("Ooty must have 6 attractions", 6, ooty.popularAttractions.size)
+        assertTrue("Ooty must include Ooty Lake", ooty.popularAttractions.any { it.name.contains("Ooty Lake") })
+        assertTrue("Ooty must include Botanical Garden", ooty.popularAttractions.any { it.name.contains("Botanical Garden") })
+        assertTrue("Ooty must include Doddabetta Peak", ooty.popularAttractions.any { it.name.contains("Doddabetta Peak") })
+
+        val munnar = destinations.first { it.id == "munnar" }
+        assertEquals("Munnar must have 6 attractions", 6, munnar.popularAttractions.size)
+        assertTrue("Munnar must include Eravikulam", munnar.popularAttractions.any { it.name.contains("Eravikulam") })
+        assertTrue("Munnar must include Top Station", munnar.popularAttractions.any { it.name.contains("Top Station") })
+
+        val goa = destinations.first { it.id == "goa" }
+        assertEquals("Goa must have 6 attractions", 6, goa.popularAttractions.size)
+        assertTrue("Goa must include Baga Beach", goa.popularAttractions.any { it.name.contains("Baga Beach") })
+        assertTrue("Goa must include Fort Aguada", goa.popularAttractions.any { it.name.contains("Fort Aguada") })
+        assertTrue("Goa must include Basilica of Bom Jesus", goa.popularAttractions.any { it.name.contains("Bom Jesus") })
+
+        val kodaikanal = destinations.first { it.id == "kodaikanal" }
+        assertEquals("Kodaikanal must have 6 attractions", 6, kodaikanal.popularAttractions.size)
+        assertTrue("Kodaikanal must include Kodai Lake", kodaikanal.popularAttractions.any { it.name.contains("Kodaikanal Lake") })
+        assertTrue("Kodaikanal must include Coaker's Walk", kodaikanal.popularAttractions.any { it.name.contains("Coaker's Walk") })
+
         val jaipur = destinations.first { it.id == "jaipur" }
-        assertEquals("Jaipur must have 4 attractions", 4, jaipur.popularAttractions.size)
+        assertEquals("Jaipur must have 5 attractions", 5, jaipur.popularAttractions.size)
         assertTrue("Jaipur must include City Palace", jaipur.popularAttractions.any { it.id == "att_jaipur_3" })
         assertTrue("Jaipur must include Jantar Mantar", jaipur.popularAttractions.any { it.id == "att_jaipur_4" })
+        assertTrue("Jaipur must include Jal Mahal", jaipur.popularAttractions.any { it.name.contains("Jal Mahal") })
 
         val manali = destinations.first { it.id == "manali" }
-        assertEquals("Manali must have 3 attractions", 3, manali.popularAttractions.size)
+        assertEquals("Manali must have 6 attractions", 6, manali.popularAttractions.size)
         assertTrue("Manali must include Hadimba Devi Temple", manali.popularAttractions.any { it.id == "att_manali_1" })
+        assertTrue("Manali must include Solang Valley", manali.popularAttractions.any { it.name.contains("Solang Valley") })
+        assertTrue("Manali must include Old Manali", manali.popularAttractions.any { it.name.contains("Old Manali") })
 
         val coorg = destinations.first { it.id == "coorg" }
-        assertEquals("Coorg must have 3 attractions", 3, coorg.popularAttractions.size)
+        assertEquals("Coorg must have 5 attractions", 5, coorg.popularAttractions.size)
         assertTrue("Coorg must include Abbey Falls", coorg.popularAttractions.any { it.id == "att_coorg_1" })
+        assertTrue("Coorg must include Raja's Seat", coorg.popularAttractions.any { it.name.contains("Raja's Seat") })
+
+        val alleppey = destinations.first { it.id == "alleppey" }
+        assertEquals("Alleppey must have 5 attractions", 5, alleppey.popularAttractions.size)
+        assertTrue("Alleppey must include Kerala Backwaters", alleppey.popularAttractions.any { it.name.contains("Backwaters") })
+        assertTrue("Alleppey must include Houseboat", alleppey.popularAttractions.any { it.name.contains("Houseboat") })
     }
 
     @Test
@@ -183,5 +225,21 @@ class DestinationDataIntegrityTest {
         assertTrue(repo.searchDestinations("Agra").any { it.id == "agra" })
         assertTrue(repo.searchDestinations("Tamil Nadu").size >= 3) // Ooty, Kodaikanal, Chennai
         assertTrue(repo.searchDestinations("Kerala").size >= 4) // Munnar, Alleppey, Wayanad, Kochi
+    }
+
+    @Test
+    fun testTouristPlacesCoverage() {
+        val repo = DestinationRepository()
+        expectedIds.forEach { id ->
+            val places = repo.getTouristPlaces(id)
+            assertNotNull("Tourist places for '$id' must not be null", places)
+            assertTrue("Tourist places for '$id' must have at least 4 items, found ${places.size}", places.size >= 4)
+            places.forEach { place ->
+                assertEquals("Attraction destinationId must match", id, place.destinationId)
+                assertFalse("Attraction name must not be blank", place.name.isBlank())
+                assertFalse("Attraction description must not be blank", place.description.isBlank())
+                assertFalse("Attraction image must not be blank", place.imageUrl.isBlank())
+            }
+        }
     }
 }

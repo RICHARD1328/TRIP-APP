@@ -1,8 +1,12 @@
 package com.tripdirect.data.repository
 
+import com.tripdirect.BuildConfig
+import com.tripdirect.data.network.GooglePlacesApi
+import com.tripdirect.data.network.GooglePlacesPhotoHelper
 import com.tripdirect.data.network.NominatimApiService
 import com.tripdirect.data.network.NominatimPlaceDto
 import com.tripdirect.data.network.NominatimSearchResultItem
+import com.tripdirect.data.network.TextSearchRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -39,6 +43,19 @@ class NominatimRepository {
             .create(NominatimApiService::class.java)
     }
 
+    private val googlePlacesApi: GooglePlacesApi? by lazy {
+        try {
+            Retrofit.Builder()
+                .baseUrl("https://places.googleapis.com/")
+                .client(okHttpClient)
+                .addConverterFactory(GsonConverterFactory.create())
+                .build()
+                .create(GooglePlacesApi::class.java)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private var lastQuery: String? = null
     private var lastResult: List<NominatimSearchResultItem> = emptyList()
 
@@ -51,6 +68,51 @@ class NominatimRepository {
         // Cache check to prevent duplicate API requests for identical submitted queries
         if (trimmedQuery.equals(lastQuery, ignoreCase = true) && lastResult.isNotEmpty()) {
             return@withContext NominatimResult.Success(lastResult)
+        }
+
+        // Attempt Google Places API (New) first if API key is configured
+        val apiKey = BuildConfig.PLACES_API_KEY.ifBlank { BuildConfig.MAPS_API_KEY }
+        if (apiKey.isNotBlank() && googlePlacesApi != null) {
+            try {
+                val googleResponse = googlePlacesApi!!.searchPlaces(
+                    apiKey = apiKey,
+                    request = TextSearchRequest(textQuery = trimmedQuery)
+                )
+                if (googleResponse.isSuccessful) {
+                    val places = googleResponse.body()?.places ?: emptyList()
+                    if (places.isNotEmpty()) {
+                        val items = places.mapNotNull { dto ->
+                            val lat = dto.location?.latitude ?: return@mapNotNull null
+                            val lon = dto.location?.longitude ?: return@mapNotNull null
+                            val name = dto.displayName?.text ?: return@mapNotNull null
+                            val photo = dto.photos?.firstOrNull()
+                            val photoUrl = photo?.name?.let {
+                                GooglePlacesPhotoHelper.buildPhotoUrl(it, apiKey, 800)
+                            }
+                            val categoryStr = dto.types?.firstOrNull()?.replace("_", " ")?.capitalizeWords() ?: "Destination"
+                            NominatimSearchResultItem(
+                                id = dto.id ?: "$lat,$lon",
+                                name = name,
+                                fullAddress = dto.formattedAddress ?: name,
+                                latitude = lat,
+                                longitude = lon,
+                                category = categoryStr,
+                                type = "Google Place",
+                                placeId = dto.id,
+                                rating = dto.rating,
+                                photoUrl = photoUrl
+                            )
+                        }
+                        if (items.isNotEmpty()) {
+                            lastQuery = trimmedQuery
+                            lastResult = items
+                            return@withContext NominatimResult.Success(items)
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                // If Google Places API request fails (e.g. quota, not enabled, offline), seamlessly fallback
+            }
         }
 
         try {

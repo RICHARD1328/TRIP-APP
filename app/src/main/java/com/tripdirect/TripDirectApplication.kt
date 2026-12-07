@@ -5,21 +5,30 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
+import com.google.android.libraries.places.api.Places
 import com.tripdirect.data.network.ApiClient
 import okhttp3.OkHttpClient
 
 /**
  * Custom Application class for TripDirect.
- * Configures Coil ImageLoader with a descriptive User-Agent so that
- * all open-licensed remote image sources (including Wikimedia Commons and Unsplash)
- * load reliably without HTTP 403 blocks.
+ * Configures Coil ImageLoader and initializes Google Places SDK.
  */
 class TripDirectApplication : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
         ApiClient.initialize(this)
+
+        try {
+            val apiKey = BuildConfig.PLACES_API_KEY.ifBlank { BuildConfig.MAPS_API_KEY }
+            if (apiKey.isNotBlank() && !Places.isInitialized()) {
+                Places.initialize(applicationContext, apiKey)
+            }
+        } catch (_: Exception) {
+            // Fail gracefully if API key or library initialization fails
+        }
     }
+
 
     override fun newImageLoader(): ImageLoader {
         return ImageLoader.Builder(this)

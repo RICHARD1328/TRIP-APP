@@ -74,14 +74,20 @@ fun PlaceDetailsScreen(
     val coroutineScope = rememberCoroutineScope()
 
     if (isLoading) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
+        androidx.compose.material3.Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            }
         }
         return
     }
 
     if (place == null) {
         androidx.compose.material3.Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 androidx.compose.material3.TopAppBar(
                     title = { Text("Place Details") },
@@ -120,10 +126,14 @@ fun PlaceDetailsScreen(
     // Fake nearby places from the same location (excluding itself)
     val nearbyPlaces = allPlaces.filter { it.location == currentPlace.location && it.id != currentPlace.id }.take(3)
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize()
-        ) {
+    androidx.compose.material3.Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize()
+            ) {
             // Header Image Box
             item {
                 val heroImage = currentPlace.photoUrl.takeIf { !it.isNullOrBlank() }
@@ -232,7 +242,8 @@ fun PlaceDetailsScreen(
                         Text(
                             text = currentPlace.rating.toString(),
                             fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -364,9 +375,10 @@ fun PlaceDetailsScreen(
             }
         }
 
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 80.dp)
-        )
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 80.dp)
+            )
+        }
     }
 }

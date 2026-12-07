@@ -12,8 +12,14 @@ data class AttractionInfo(
     val ticketPriceStatus: String = "Check current price", // "Check current price" or verified string
     val imageUrl: String,
     val latitude: Double = 0.0,
-    val longitude: Double = 0.0
+    val longitude: Double = 0.0,
+    val destinationId: String = "",
+    val openingHours: String? = null,
+    val entryFee: Int? = null
 )
+
+typealias TouristPlace = AttractionInfo
+
 
 data class HotelInfo(
     val id: String,

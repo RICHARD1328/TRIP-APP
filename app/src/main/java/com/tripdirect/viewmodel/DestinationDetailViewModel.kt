@@ -2,9 +2,12 @@ package com.tripdirect.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tripdirect.data.model.AttractionInfo
 import com.tripdirect.data.model.Destination
 import com.tripdirect.data.model.EstimatedTripCost
 import com.tripdirect.data.repository.DestinationRepository
+import com.tripdirect.data.repository.MockPlacesRepository
+import com.tripdirect.data.repository.PlacesRepository
 import com.tripdirect.data.repository.WeatherRepository
 import com.tripdirect.data.repository.WeatherResult
 import com.tripdirect.util.NetworkErrorState
@@ -33,7 +36,8 @@ sealed class WeatherUiState {
 
 class DestinationDetailViewModel(
     private val repository: DestinationRepository = DestinationRepository(),
-    private val weatherRepository: WeatherRepository = WeatherRepository()
+    private val weatherRepository: WeatherRepository = WeatherRepository(),
+    private val placesRepository: PlacesRepository = MockPlacesRepository()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<DestinationDetailUiState>(DestinationDetailUiState.Loading)
@@ -58,22 +62,28 @@ class DestinationDetailViewModel(
                     return@launch
                 }
 
-                val socialList = repository.getSocialContentForDestination(dest.id, dest.name)
-                val destWithSocial = dest.copy(socialContent = socialList)
-
+                // Immediately emit Success with local destination details so user NEVER waits on network
+                val fallbackSocial = repository.getFallbackSocialContent(dest.name)
+                val initialDest = if (dest.socialContent.isNotEmpty()) dest else dest.copy(socialContent = fallbackSocial)
                 val isSaved = repository.savedIds.value.contains(dest.id)
                 val initialCost = dest.costBreakdown
 
                 _uiState.value = DestinationDetailUiState.Success(
-                    destination = destWithSocial,
+                    destination = initialDest,
                     heroImageUrl = dest.image,
                     photoAttribution = null,
                     isSaved = isSaved,
                     editableCost = initialCost
                 )
 
-                // Fetch live Open-Meteo weather
-                loadWeatherForDestination(destWithSocial)
+                // Fetch live Open-Meteo weather in background
+                loadWeatherForDestination(initialDest)
+
+                // Fetch remote reels/social content asynchronously in background without blocking UI
+                loadSocialContentAsync(dest)
+
+                // Fetch Google Places photo & extra attractions asynchronously without blocking UI
+                loadPlacesEnhancementsAsync(dest)
 
             } catch (e: Exception) {
                 val errorState = NetworkErrorState.fromThrowable(e)
@@ -83,6 +93,82 @@ class DestinationDetailViewModel(
                 )
             }
         }
+    }
+
+    private fun loadPlacesEnhancementsAsync(dest: Destination) {
+        viewModelScope.launch {
+            try {
+                val places = placesRepository.searchPlaces(dest.name)
+                if (places.isNotEmpty()) {
+                    val firstPlace = places.firstOrNull { !it.photoUrl.isNullOrBlank() }
+                    val currentState = _uiState.value
+                    if (currentState is DestinationDetailUiState.Success && currentState.destination.id == dest.id) {
+                        var updatedHero = currentState.heroImageUrl
+                        var updatedAttr = currentState.photoAttribution
+                        if (firstPlace?.photoAttribution != null && !firstPlace.photoUrl.isNullOrBlank()) {
+                            updatedHero = firstPlace.photoUrl
+                            updatedAttr = firstPlace.photoAttribution
+                        }
+
+                        val existingNames = currentState.destination.popularAttractions.map { it.name.lowercase().trim() }.toSet()
+                        val newAttractions = places.filter { p ->
+                            p.name.isNotBlank() && !existingNames.contains(p.name.lowercase().trim()) && p.name.lowercase().trim() != dest.name.lowercase().trim()
+                        }.map { p ->
+                            AttractionInfo(
+                                id = p.id,
+                                name = p.name,
+                                category = p.category,
+                                rating = p.rating,
+                                description = p.description,
+                                ticketPriceStatus = p.entryPrice ?: "Check current price",
+                                imageUrl = p.photoUrl ?: dest.image,
+                                destinationId = dest.id,
+                                openingHours = "${p.openingTime} - ${p.closingTime}",
+                                entryFee = p.entryFee
+                            )
+                        }
+
+                        val mergedAttractions = if (newAttractions.isNotEmpty()) {
+                            currentState.destination.popularAttractions + newAttractions
+                        } else {
+                            currentState.destination.popularAttractions
+                        }
+
+                        _uiState.value = currentState.copy(
+                            heroImageUrl = updatedHero,
+                            photoAttribution = updatedAttr,
+                            destination = currentState.destination.copy(
+                                popularAttractions = mergedAttractions
+                            )
+                        )
+                    }
+                }
+            } catch (_: Exception) {
+                // Defensive fallback: local curated data is always preserved
+            }
+        }
+    }
+
+    private fun loadSocialContentAsync(dest: Destination) {
+        viewModelScope.launch {
+            try {
+                val socialList = repository.getSocialContentForDestination(dest.id, dest.name)
+                if (socialList.isNotEmpty()) {
+                    val currentState = _uiState.value
+                    if (currentState is DestinationDetailUiState.Success && currentState.destination.id == dest.id) {
+                        _uiState.value = currentState.copy(
+                            destination = currentState.destination.copy(socialContent = socialList)
+                        )
+                    }
+                }
+            } catch (_: Exception) {
+                // Ignore network errors here; local destination data is already displayed
+            }
+        }
+    }
+
+    fun retryDestination() {
+        currentDestinationId?.let { loadDestination(it) }
     }
 
     private fun loadWeatherForDestination(dest: Destination) {

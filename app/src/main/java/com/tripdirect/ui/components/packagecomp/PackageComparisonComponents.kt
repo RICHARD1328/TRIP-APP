@@ -65,7 +65,7 @@ fun SavingsCard(savingsAmount: Int, savingsPercentage: Int) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9))
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2E1E))
     ) {
         Row(
             modifier = Modifier
@@ -88,12 +88,12 @@ fun SavingsCard(savingsAmount: Int, savingsPercentage: Int) {
                     text = "💰 Estimated Savings: ₹$savingsAmount",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1B5E20)
+                    color = Color(0xFF81C784)
                 )
                 Text(
                     text = "$savingsPercentage% lower estimated cost with TripDirect Self-Plan",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color(0xFF2E7D32)
+                    color = Color(0xFFA5D6A7)
                 )
             }
         }
@@ -202,9 +202,13 @@ fun ComparisonFeatureCard(feature: ComparisonFeature) {
                     },
                     colors = AssistChipDefaults.assistChipColors(
                         containerColor = when (feature.advantage) {
-                            FeatureAdvantage.SELF_PLAN -> Color(0xFFE8F5E9)
+                            FeatureAdvantage.SELF_PLAN -> Color(0xFF1B2E1E)
                             FeatureAdvantage.PACKAGE -> MaterialTheme.colorScheme.secondaryContainer
                             FeatureAdvantage.NEUTRAL -> MaterialTheme.colorScheme.surfaceVariant
+                        },
+                        labelColor = when (feature.advantage) {
+                            FeatureAdvantage.SELF_PLAN -> Color(0xFF81C784)
+                            else -> MaterialTheme.colorScheme.onSurface
                         }
                     )
                 )

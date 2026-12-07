@@ -2,6 +2,8 @@ package com.tripdirect.navigation
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -146,7 +148,11 @@ fun AppNavigation() {
 
 
 
-    NavHost(navController = navController, startDestination = Screen.Splash.route) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        NavHost(navController = navController, startDestination = Screen.Splash.route) {
         composable(route = Screen.Splash.route) {
             SplashScreen(
                 viewModel = authViewModel,
@@ -206,12 +212,14 @@ fun AppNavigation() {
             MainScreen(
                 homeViewModel = homeViewModel,
                 exploreViewModel = exploreViewModel,
+                plannerViewModel = plannerViewModel,
                 onNavigateToSearch = { navController.navigate(Screen.Search.route) },
                 onNavigateToDestination = { id -> navController.navigate(Screen.DestinationDetail.createRoute(id)) },
                 onNavigateToPlaceDetails = { id -> navController.navigate(Screen.PlaceDetail.createRoute(id)) },
                 onNavigateToAttraction = { id -> navController.navigate(Screen.AttractionDetail.createRoute(id)) },
                 onNavigateToHotel = { id -> navController.navigate(Screen.HotelDetail.createRoute(id)) },
                 onNavigateToPlanner = { navController.navigate(Screen.Planner.route) },
+                onNavigateToPlanningProgress = { navController.navigate(Screen.PlanningProgress.route) },
                 onNavigateToBudget = { navController.navigate(Screen.Budget.route) },
                 onNavigateToHotelsSearch = { navController.navigate(Screen.Hotels.route) },
                 onNavigateToTransportSearch = { navController.navigate(Screen.Transport.route) },
@@ -394,10 +402,8 @@ fun AppNavigation() {
             PlanningProgressScreen(
                 viewModel = plannerViewModel,
                 onNavigateToResult = {
-                    if (navController.currentDestination?.route == Screen.PlanningProgress.route) {
-                        navController.navigate(Screen.GeneratedTrip.route) {
-                            popUpTo(Screen.PlanningProgress.route) { inclusive = true }
-                        }
+                    navController.navigate(Screen.GeneratedTrip.route) {
+                        popUpTo(Screen.PlanningProgress.route) { inclusive = true }
                     }
                 },
                 onNavigateBack = {
@@ -746,12 +752,18 @@ fun AppNavigation() {
                 onNavigateBack = { navController.popBackStack() }
             )
         }
+        }
     }
 }
 
 @Composable
 fun PlaceholderDetailScreen(title: String) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(title)
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(title, color = MaterialTheme.colorScheme.onBackground)
+        }
     }
 }

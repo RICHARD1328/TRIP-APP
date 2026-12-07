@@ -76,7 +76,7 @@ fun MyReviewsScreen(
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(review.comment, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(modifier = Modifier.height(6.dp))
-                        Text("Posted on: ${review.date}", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                        Text("Posted on: ${review.date}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

@@ -52,8 +52,15 @@ fun HotelCard(
                     .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                     .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.1f))
             ) {
-                // Placeholder for actual image
-                if (hotel.vectorIcon != null) {
+                // Actual image or fallback vector icon
+                if (hotel.photoUrl != null) {
+                    coil.compose.AsyncImage(
+                        model = hotel.photoUrl,
+                        contentDescription = hotel.name,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth().height(120.dp)
+                    )
+                } else if (hotel.vectorIcon != null) {
                     Icon(
                         imageVector = hotel.vectorIcon,
                         contentDescription = hotel.name,

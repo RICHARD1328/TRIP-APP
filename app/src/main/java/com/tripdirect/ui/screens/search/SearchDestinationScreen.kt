@@ -3,6 +3,7 @@ package com.tripdirect.ui.screens.search
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,11 +13,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,51 +57,74 @@ fun SearchDestinationScreen(
 
     val isOffline by locationViewModel.isOffline.collectAsState()
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(top = 16.dp, start = 16.dp, end = 16.dp)
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
     ) {
-        // Top Search Bar (Keyboard submit triggers search)
-        SearchInput(
-            query = searchQuery,
-            onQueryChange = { locationViewModel.onSearchQueryChange(it) },
-            onClearQuery = { locationViewModel.clearSearch() },
-            onBackClick = onNavigateBack,
-            onSearchAction = { locationViewModel.submitSearch() }
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 16.dp, start = 16.dp, end = 16.dp)
+        ) {
+            // Top Search Bar (Keyboard submit triggers search)
+            SearchInput(
+                query = searchQuery,
+                onQueryChange = { locationViewModel.onSearchQueryChange(it) },
+                onClearQuery = { locationViewModel.clearSearch() },
+                onBackClick = onNavigateBack,
+                onSearchAction = { locationViewModel.submitSearch() }
+            )
 
-        Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-        if (!hasSubmitted && searchQuery.isEmpty()) {
-            // Initial / Empty State before submitting
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
-                item {
-                    Text(
-                        text = "Popular Destinations",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
-                }
+            if (!hasSubmitted && searchQuery.isEmpty()) {
+                // Initial / Empty State before submitting
+                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    item {
+                        Text(
+                            text = "Popular Destinations",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.padding(bottom = 12.dp)
+                        )
+                    }
 
-                items(popularSearches) { pop ->
-                    Text(
-                        text = "📍 $pop",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
+                    items(popularSearches) { pop ->
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            onClick = {
                                 locationViewModel.onSearchQueryChange(pop)
                                 locationViewModel.submitSearch()
                             }
-                            .padding(vertical = 12.dp, horizontal = 16.dp),
-                        fontSize = 16.sp,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 14.dp, horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "📍",
+                                    fontSize = 16.sp
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    text = pop,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
                 }
             }
-        } else {
+ else {
             // Active Nominatim Search State
             if (isLoading) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -172,6 +198,7 @@ fun SearchDestinationScreen(
         }
     }
 }
+}
 
 @Composable
 fun NominatimSearchResultCard(
@@ -188,6 +215,19 @@ fun NominatimSearchResultCard(
         )
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
+            if (item.photoUrl != null) {
+                coil.compose.AsyncImage(
+                    model = item.photoUrl,
+                    contentDescription = item.name,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(140.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -226,6 +266,15 @@ fun NominatimSearchResultCard(
             Spacer(modifier = Modifier.height(8.dp))
 
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (item.rating != null) {
+                    Text(
+                        text = "★ ${item.rating}",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = androidx.compose.ui.graphics.Color(0xFFFFC107)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
                 Text(
                     text = "Lat: %.4f | Lon: %.4f".format(item.latitude, item.longitude),
                     fontSize = 12.sp,

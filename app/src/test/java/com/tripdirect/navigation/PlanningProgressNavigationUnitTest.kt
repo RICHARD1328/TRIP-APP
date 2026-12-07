@@ -208,4 +208,59 @@ class PlanningProgressNavigationUnitTest {
         triggerNavigationIfGuarded(targetEventId = "plan_123_update", isGenerating = false, errorMessage = null)
         assertEquals(1, navigationTriggerCount) // Still blocked by hasNavigated!
     }
+
+    @Test
+    fun testSetInterests_replacesInterestsCorrectly() {
+        val fakeRepo = FakeTestTripPlannerRepository()
+        val viewModel = TripPlannerViewModel(fakeRepo)
+
+        viewModel.setInterests(setOf("Nature", "Food", "Photography"))
+        assertEquals(setOf("Nature", "Food", "Photography"), viewModel.interests.value)
+
+        viewModel.setInterests(setOf("Adventure", "Culture"))
+        assertEquals(setOf("Adventure", "Culture"), viewModel.interests.value)
+    }
+
+    @Test
+    fun testGenerateTrip_preservesUserInputsOnFailure_andAllowsSuccessfulRetry() = runTest {
+        val fakeRepo = FakeTestTripPlannerRepository(shouldThrow = true)
+        val viewModel = TripPlannerViewModel(fakeRepo)
+
+        viewModel.setFromLocation("Chennai")
+        viewModel.setDestination("Munnar")
+        viewModel.setDates(LocalDate.of(2026, 8, 20), LocalDate.of(2026, 8, 23))
+        viewModel.setTravelers(2)
+        viewModel.setBudget("₹20,000")
+        viewModel.setInterests(setOf("Nature", "Food", "Photography"))
+
+        // First attempt fails
+        viewModel.generateTrip()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertNotNull("errorMessage should be set on failure", viewModel.errorMessage.value)
+        assertFalse("isGenerating should be false", viewModel.isGenerating.value)
+        assertNull("navigationEvent should be null", viewModel.navigationEvent.value)
+
+        // Verify inputs are strictly preserved
+        assertEquals("Chennai", viewModel.fromLocation.value)
+        assertEquals("Munnar", viewModel.destination.value)
+        assertEquals(LocalDate.of(2026, 8, 20), viewModel.startDate.value)
+        assertEquals(LocalDate.of(2026, 8, 23), viewModel.endDate.value)
+        assertEquals(2, viewModel.travelers.value)
+        assertEquals("₹20,000", viewModel.budget.value)
+        assertEquals(setOf("Nature", "Food", "Photography"), viewModel.interests.value)
+
+        // Retry with working repository
+        fakeRepo.shouldThrow = false
+        var retryComplete = false
+        viewModel.generateTrip { retryComplete = true }
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue("onComplete callback should be called on retry success", retryComplete)
+        assertNotNull("tripPlan should be populated after retry", viewModel.tripPlan.value)
+        assertEquals("plan_test_123", viewModel.tripPlan.value?.id)
+        assertEquals("plan_test_123", viewModel.navigationEvent.value)
+        assertFalse("isGenerating should be false after retry", viewModel.isGenerating.value)
+        assertNull("errorMessage should be cleared after retry", viewModel.errorMessage.value)
+    }
 }

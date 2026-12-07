@@ -162,24 +162,24 @@ fun BudgetSummaryCard(budget: TripBudget) {
             val diff = budget.userBudget - budget.total
             if (diff >= 0) {
                 Box(
-                    modifier = Modifier.fillMaxWidth().background(Color(0xFFE8F5E9), RoundedCornerShape(8.dp)).padding(12.dp)
+                    modifier = Modifier.fillMaxWidth().background(Color(0xFF1B2E1E), RoundedCornerShape(8.dp)).padding(12.dp)
                 ) {
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Check, contentDescription = null, tint = Color(0xFF2E7D32), modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Check, contentDescription = null, tint = Color(0xFF81C784), modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Within Budget", fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                            Text("Within Budget", fontWeight = FontWeight.Bold, color = Color(0xFF81C784))
                         }
-                        Text("Estimated savings: ₹$diff", style = MaterialTheme.typography.bodySmall, color = Color(0xFF2E7D32), modifier = Modifier.padding(start = 24.dp))
+                        Text("Estimated savings: ₹$diff", style = MaterialTheme.typography.bodySmall, color = Color(0xFFA5D6A7), modifier = Modifier.padding(start = 24.dp))
                     }
                 }
             } else {
                 Box(
-                    modifier = Modifier.fillMaxWidth().background(Color(0xFFFFEBEE), RoundedCornerShape(8.dp)).padding(12.dp)
+                    modifier = Modifier.fillMaxWidth().background(Color(0xFF3E1F24), RoundedCornerShape(8.dp)).padding(12.dp)
                 ) {
                     Column {
-                        Text("⚠ Over Budget", fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
-                        Text("Estimated excess: ₹${-diff}", style = MaterialTheme.typography.bodySmall, color = Color(0xFFC62828))
+                        Text("⚠ Over Budget", fontWeight = FontWeight.Bold, color = Color(0xFFFF8A80))
+                        Text("Estimated excess: ₹${-diff}", style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFCDD2))
                     }
                 }
             }

@@ -96,6 +96,7 @@ fun AITripPlannerScreen(
     )
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Text("AI Planner ✨", fontWeight = FontWeight.Bold) },
@@ -146,13 +147,22 @@ fun AITripPlannerScreen(
                             if (destination.isBlank()) {
                                 Toast.makeText(context, "Please enter a destination.", Toast.LENGTH_SHORT).show()
                             } else {
+                                val parsedStart = try {
+                                    java.time.LocalDate.parse(startDate, java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy", java.util.Locale.ENGLISH))
+                                } catch (_: Exception) {
+                                    java.time.LocalDate.now().plusDays(1)
+                                }
+                                val parsedEnd = try {
+                                    java.time.LocalDate.parse(endDate, java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy", java.util.Locale.ENGLISH))
+                                } catch (_: Exception) {
+                                    parsedStart.plusDays(3)
+                                }
                                 viewModel.setFromLocation("Chennai")
-                                viewModel.setDestination(destination)
+                                viewModel.setDestination(destination.trim())
                                 viewModel.setTravelers(adultsCount + childrenCount)
                                 viewModel.setBudget(budget)
-                                val today = java.time.LocalDate.now()
-                                viewModel.setDates(today.plusDays(1), today.plusDays(4))
-                                selectedPreferences.value.forEach { viewModel.toggleInterest(it) }
+                                viewModel.setDates(parsedStart, parsedEnd)
+                                viewModel.setInterests(selectedPreferences.value)
                                 viewModel.setTravelStyle(selectedStyle)
                                 viewModel.generateTrip()
                                 onGenerate()

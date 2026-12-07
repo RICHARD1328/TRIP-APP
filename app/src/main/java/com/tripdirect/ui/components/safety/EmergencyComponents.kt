@@ -72,8 +72,8 @@ fun SafetyHeader(status: SafetyStatus, location: UserLocation?) {
 
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = Color(0xFFE8F5E9),
-                contentColor = Color(0xFF2E7D32)
+                color = Color(0xFF1B2E1E),
+                contentColor = Color(0xFF81C784)
             ) {
                 Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))

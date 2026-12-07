@@ -38,6 +38,34 @@ class UserPreferencesManager(private val context: Context) {
 
         const val DEFAULT_BACKEND_URL = "http://10.0.2.2:8000/"
 
+        fun getDefaultBackendUrl(): String {
+            return try {
+                if (isEmulator()) DEFAULT_BACKEND_URL else "http://127.0.0.1:8000/"
+            } catch (e: Throwable) {
+                DEFAULT_BACKEND_URL
+            }
+        }
+
+        private fun isEmulator(): Boolean {
+            val fp = android.os.Build.FINGERPRINT ?: ""
+            val model = android.os.Build.MODEL ?: ""
+            val mfr = android.os.Build.MANUFACTURER ?: ""
+            val hw = android.os.Build.HARDWARE ?: ""
+            val prod = android.os.Build.PRODUCT ?: ""
+
+            return fp.startsWith("generic")
+                    || fp.startsWith("unknown")
+                    || model.contains("google_sdk")
+                    || model.contains("Emulator")
+                    || model.contains("Android SDK built for x86")
+                    || mfr.contains("Genymotion")
+                    || hw.contains("goldfish")
+                    || hw.contains("ranchu")
+                    || prod.contains("sdk_gphone")
+                    || prod.contains("sdk")
+                    || prod.contains("emulator")
+        }
+
         @Volatile
         private var INSTANCE: UserPreferencesManager? = null
 
@@ -170,14 +198,14 @@ class UserPreferencesManager(private val context: Context) {
             }
         }
         .map { preferences ->
-            preferences[KEY_BACKEND_URL] ?: DEFAULT_BACKEND_URL
+            preferences[KEY_BACKEND_URL] ?: getDefaultBackendUrl()
         }
 
     suspend fun getBackendUrl(): String {
         return try {
             backendUrlFlow.first()
         } catch (e: Exception) {
-            DEFAULT_BACKEND_URL
+            getDefaultBackendUrl()
         }
     }
 

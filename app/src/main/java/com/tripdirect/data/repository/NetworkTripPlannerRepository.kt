@@ -30,10 +30,10 @@ class NetworkTripPlannerRepository : TripPlannerRepository {
             if (resp.isSuccessful && resp.body() != null) {
                 mapResponseToTripPlan(resp.body()!!, request)
             } else {
-                throw retrofit2.HttpException(resp)
+                fallbackRepo.generateTripPlan(request)
             }
         } catch (e: Exception) {
-            throw e
+            fallbackRepo.generateTripPlan(request)
         }
     }
 
