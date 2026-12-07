@@ -70,12 +70,16 @@ import com.tripdirect.ui.screens.profile.ProfileScreen
 import com.tripdirect.ui.screens.profile.SavedPlacesScreen
 import com.tripdirect.ui.screens.profile.ServerSettingsScreen
 import com.tripdirect.ui.screens.profile.TravelPreferencesScreen
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.tripdirect.data.UserPreferencesManager
 import com.tripdirect.data.local.database.TripDirectDatabase
 import com.tripdirect.data.repository.MockEmergencyRepository
+import com.tripdirect.data.repository.MockHomeRepository
 import com.tripdirect.data.repository.MockItineraryRepository
 import com.tripdirect.data.repository.MockProfileRepository
 import com.tripdirect.data.repository.MockReviewRepository
@@ -98,10 +102,24 @@ import com.tripdirect.viewmodel.ProfileViewModel
 fun AppNavigation() {
     val context = LocalContext.current.applicationContext
     val db = remember { TripDirectDatabase.getInstance(context) }
+    val preferencesManager = remember { UserPreferencesManager.getInstance(context) }
 
     val navController = rememberNavController()
     val authViewModel: AuthViewModel = viewModel()
-    val homeViewModel: HomeViewModel = viewModel() // Use a shared ViewModel or scoped
+    val homeViewModel: HomeViewModel = viewModel(
+        factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return HomeViewModel(
+                    homeRepository = MockHomeRepository(
+                        preferencesManager = preferencesManager,
+                        database = db
+                    ),
+                    preferencesManager = preferencesManager
+                ) as T
+            }
+        }
+    )
     val searchViewModel: SearchViewModel = viewModel()
     val exploreViewModel: ExplorePlacesViewModel = viewModel()
     val hotelViewModel: HotelSearchViewModel = viewModel()
@@ -139,10 +157,15 @@ fun AppNavigation() {
         factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return ProfileViewModel(MockProfileRepository(db)) as T
+                return ProfileViewModel(MockProfileRepository(db, preferencesManager)) as T
             }
         }
     )
+
+    val saveTripAndRefresh: (com.tripdirect.data.model.UserTripSummary) -> Unit = { trip ->
+        profileViewModel.addTrip(trip)
+        homeViewModel.loadHomeData()
+    }
 
 
 
@@ -177,6 +200,8 @@ fun AppNavigation() {
                     navController.navigate(Screen.Register.route)
                 },
                 onNavigateToHome = {
+                    homeViewModel.loadHomeData()
+                    profileViewModel.loadProfileData()
                     navController.navigate(Screen.Main.route) {
                         popUpTo(Screen.Login.route) { inclusive = true }
                     }
@@ -213,6 +238,14 @@ fun AppNavigation() {
                 homeViewModel = homeViewModel,
                 exploreViewModel = exploreViewModel,
                 plannerViewModel = plannerViewModel,
+                profileViewModel = profileViewModel,
+                authViewModel = authViewModel,
+                onLogout = {
+                    navController.navigate(Screen.Login.route) {
+                        popUpTo(Screen.Main.route) { inclusive = true }
+                    }
+                },
+                onSaveTrip = saveTripAndRefresh,
                 onNavigateToSearch = { navController.navigate(Screen.Search.route) },
                 onNavigateToDestination = { id -> navController.navigate(Screen.DestinationDetail.createRoute(id)) },
                 onNavigateToPlaceDetails = { id -> navController.navigate(Screen.PlaceDetail.createRoute(id)) },
@@ -390,9 +423,15 @@ fun AppNavigation() {
             val id = backStackEntry.arguments?.getString("id")
             PlaceholderDetailScreen("Route map for Place ID: $id")
         }
-        composable(route = Screen.Planner.route) { 
+        composable(route = Screen.Planner.route) {
+            val userProfile by profileViewModel.profile.collectAsState()
+            val travelPrefs by profileViewModel.travelPreferences.collectAsState()
+            val styleName = travelPrefs.travelStyle.name.lowercase().replaceFirstChar { it.uppercase() }
             AITripPlannerScreen(
                 viewModel = plannerViewModel,
+                defaultFromLocation = userProfile.homeLocation,
+                defaultTravelStyle = styleName,
+                onSaveTrip = saveTripAndRefresh,
                 onNavigateBack = { navController.popBackStack() },
                 onGenerate = { navController.navigate(Screen.PlanningProgress.route) }
             )
@@ -417,7 +456,8 @@ fun AppNavigation() {
                 viewModel = plannerViewModel,
                 onNavigateBack = { navController.popBackStack(Screen.Planner.route, false) },
                 onNavigateToDay = { day -> navController.navigate(Screen.TripDayDetail.createRoute(day)) },
-                onNavigateToEdit = { navController.navigate(Screen.EditTrip.route) }
+                onNavigateToEdit = { navController.navigate(Screen.EditTrip.route) },
+                onSaveTrip = saveTripAndRefresh
             )
         }
         

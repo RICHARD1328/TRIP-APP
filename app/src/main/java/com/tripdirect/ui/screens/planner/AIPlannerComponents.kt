@@ -163,6 +163,8 @@ fun AIPlannerHeader() {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MainTripPlannerCard(
+    fromLocation: String = "",
+    onFromLocationChange: ((String) -> Unit)? = null,
     destination: String,
     onDestinationChange: (String) -> String,
     startDate: String,
@@ -195,6 +197,18 @@ fun MainTripPlannerCard(
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
+
+            if (onFromLocationChange != null) {
+                OutlinedTextField(
+                    value = fromLocation,
+                    onValueChange = onFromLocationChange,
+                    label = { Text("Starting City") },
+                    placeholder = { Text("Enter your starting city") },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    singleLine = true
+                )
+            }
 
             // Destination Field
             OutlinedTextField(
@@ -328,7 +342,11 @@ fun MainTripPlannerCard(
                     singleLine = true
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     listOf("₹5K", "₹10K", "₹20K", "₹50K+").forEach { chipVal ->
                         val cleanVal = when (chipVal) {
                             "₹5K" -> "₹5,000"
@@ -339,7 +357,7 @@ fun MainTripPlannerCard(
                         FilterChip(
                             selected = budget == cleanVal,
                             onClick = { onBudgetChange(cleanVal) },
-                            label = { Text(chipVal) },
+                            label = { Text(chipVal, maxLines = 1, softWrap = false) },
                             shape = RoundedCornerShape(10.dp)
                         )
                     }
@@ -375,16 +393,23 @@ fun MainTripPlannerCard(
             Column {
                 Text("Travel Style", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(6.dp))
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     listOf("Budget", "Balanced", "Comfort", "Luxury").forEach { style ->
+                        val isSelected = selectedStyle.equals(style, ignoreCase = true)
                         FilterChip(
-                            selected = selectedStyle == style,
+                            selected = isSelected,
                             onClick = { onStyleSelect(style) },
-                            label = { Text(style) },
-                            modifier = Modifier.weight(1f),
+                            label = {
+                                Text(
+                                    text = if (isSelected) "$style ✓" else style,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            },
                             shape = RoundedCornerShape(10.dp)
                         )
                     }

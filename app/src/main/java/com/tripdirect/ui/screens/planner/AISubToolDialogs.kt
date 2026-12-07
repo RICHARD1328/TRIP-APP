@@ -90,11 +90,13 @@ fun BudgetEstimatorDialog(
 }
 
 // 13. BEST ROUTE FINDER DIALOG
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BestRouteFinderDialog(
+    defaultStartLocation: String = "",
     onDismiss: () -> Unit
 ) {
-    var start by remember { mutableStateOf("Chennai") }
+    var start by remember(defaultStartLocation) { mutableStateOf(defaultStartLocation) }
     var dest by remember { mutableStateOf("Ooty") }
     var optMode by remember { mutableStateOf("Lowest Cost") }
 
@@ -107,12 +109,15 @@ fun BestRouteFinderDialog(
                 OutlinedTextField(value = dest, onValueChange = { dest = it }, label = { Text("Destination") }, modifier = Modifier.fillMaxWidth())
                 
                 Text("Optimization Mode:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     listOf("Shortest Time", "Lowest Cost", "Shortest Distance").forEach { mode ->
                         FilterChip(
                             selected = optMode == mode,
                             onClick = { optMode = mode },
-                            label = { Text(mode, fontSize = 11.sp) }
+                            label = { Text(mode, fontSize = 11.sp, maxLines = 1, softWrap = false) }
                         )
                     }
                 }

@@ -81,12 +81,12 @@ fun TravelPreferencesScreen(
             HorizontalDivider()
 
             Text("Travel Pace", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TravelPace.entries.forEach { pace ->
                     FilterChip(
                         selected = selectedPace == pace,
                         onClick = { selectedPace = pace },
-                        label = { Text(pace.name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }) }
+                        label = { Text(pace.name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }, maxLines = 1, softWrap = false) }
                     )
                 }
             }
@@ -94,12 +94,12 @@ fun TravelPreferencesScreen(
             HorizontalDivider()
 
             Text("Accommodation Preference", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AccommodationType.entries.forEach { acc ->
                     FilterChip(
                         selected = selectedAccommodation == acc,
                         onClick = { selectedAccommodation = acc },
-                        label = { Text(acc.name.lowercase().replaceFirstChar { it.uppercase() }) }
+                        label = { Text(acc.name.lowercase().replaceFirstChar { it.uppercase() }, maxLines = 1, softWrap = false) }
                     )
                 }
             }

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.tripdirect.data.security.PasswordHasher
@@ -25,6 +26,17 @@ data class RegisteredUser(
     val legacyPlainPassword: String? = null
 )
 
+data class UserProfilePreferences(
+    val name: String = "",
+    val email: String = "",
+    val phone: String = "",
+    val homeLocation: String = "",
+    val defaultTravelers: Int = 2,
+    val preferredCurrency: String = "INR ₹",
+    val preferredLanguage: String = "English",
+    val travelStyle: String = "Balanced"
+)
+
 class UserPreferencesManager(private val context: Context) {
 
     companion object {
@@ -35,6 +47,12 @@ class UserPreferencesManager(private val context: Context) {
         private val KEY_REGISTERED_PASSWORD = stringPreferencesKey("registered_password") // Legacy plain text key
         private val KEY_IS_LOGGED_IN = booleanPreferencesKey("is_logged_in")
         private val KEY_BACKEND_URL = stringPreferencesKey("backend_base_url")
+        private val KEY_USER_PHONE = stringPreferencesKey("user_phone")
+        private val KEY_USER_HOME_LOCATION = stringPreferencesKey("user_home_location")
+        private val KEY_USER_DEFAULT_TRAVELERS = intPreferencesKey("user_default_travelers")
+        private val KEY_USER_CURRENCY = stringPreferencesKey("user_preferred_currency")
+        private val KEY_USER_LANGUAGE = stringPreferencesKey("user_preferred_language")
+        private val KEY_USER_TRAVEL_STYLE = stringPreferencesKey("user_travel_style")
 
         const val DEFAULT_BACKEND_URL = "http://10.0.2.2:8000/"
 
@@ -140,14 +158,88 @@ class UserPreferencesManager(private val context: Context) {
         try {
             val salt = PasswordHasher.generateSalt()
             val hash = PasswordHasher.hashPassword(password, salt)
+            val normalizedEmail = email.trim().lowercase()
 
             context.dataStore.edit { preferences ->
+                val previousEmail = preferences[KEY_REGISTERED_EMAIL]?.trim()?.lowercase()
+                if (previousEmail != null && previousEmail != normalizedEmail) {
+                    preferences.remove(KEY_USER_PHONE)
+                    preferences.remove(KEY_USER_HOME_LOCATION)
+                    preferences.remove(KEY_USER_TRAVEL_STYLE)
+                }
                 preferences[KEY_REGISTERED_NAME] = name.trim()
-                preferences[KEY_REGISTERED_EMAIL] = email.trim().lowercase()
+                preferences[KEY_REGISTERED_EMAIL] = normalizedEmail
                 preferences[KEY_REGISTERED_PASSWORD_HASH] = hash
                 preferences[KEY_REGISTERED_PASSWORD_SALT] = salt
                 preferences.remove(KEY_REGISTERED_PASSWORD) // Purge plain text password
                 preferences[KEY_IS_LOGGED_IN] = false
+            }
+        } catch (e: Exception) {
+            // Handled gracefully
+        }
+    }
+
+    val userProfileFlow: Flow<UserProfilePreferences> = context.dataStore.data
+        .catch { exception ->
+            if (exception is IOException) {
+                emit(emptyPreferences())
+            } else {
+                throw exception
+            }
+        }
+        .map { preferences ->
+            UserProfilePreferences(
+                name = preferences[KEY_REGISTERED_NAME].orEmpty(),
+                email = preferences[KEY_REGISTERED_EMAIL].orEmpty(),
+                phone = preferences[KEY_USER_PHONE].orEmpty(),
+                homeLocation = preferences[KEY_USER_HOME_LOCATION].orEmpty(),
+                defaultTravelers = preferences[KEY_USER_DEFAULT_TRAVELERS] ?: 2,
+                preferredCurrency = preferences[KEY_USER_CURRENCY] ?: "INR ₹",
+                preferredLanguage = preferences[KEY_USER_LANGUAGE] ?: "English",
+                travelStyle = preferences[KEY_USER_TRAVEL_STYLE] ?: "Balanced"
+            )
+        }
+
+    suspend fun getUserProfilePreferences(): UserProfilePreferences {
+        return try {
+            userProfileFlow.first()
+        } catch (e: Exception) {
+            UserProfilePreferences()
+        }
+    }
+
+    suspend fun saveUserProfileDetails(
+        name: String,
+        email: String,
+        phone: String,
+        homeLocation: String
+    ) {
+        try {
+            context.dataStore.edit { preferences ->
+                preferences[KEY_REGISTERED_NAME] = name.trim()
+                preferences[KEY_REGISTERED_EMAIL] = email.trim().lowercase()
+                preferences[KEY_USER_PHONE] = phone.trim()
+                preferences[KEY_USER_HOME_LOCATION] = homeLocation.trim()
+            }
+        } catch (e: Exception) {
+            // Handled gracefully
+        }
+    }
+
+    suspend fun saveTravelStyle(style: String) {
+        try {
+            context.dataStore.edit { preferences ->
+                preferences[KEY_USER_TRAVEL_STYLE] = style
+            }
+        } catch (e: Exception) {
+            // Handled gracefully
+        }
+    }
+
+    suspend fun saveLanguage(language: String) {
+        try {
+            context.dataStore.edit { preferences ->
+                preferences[KEY_USER_LANGUAGE] = language
             }
         } catch (e: Exception) {
             // Handled gracefully
@@ -184,6 +276,12 @@ class UserPreferencesManager(private val context: Context) {
                 preferences.remove(KEY_REGISTERED_PASSWORD_HASH)
                 preferences.remove(KEY_REGISTERED_PASSWORD_SALT)
                 preferences.remove(KEY_REGISTERED_PASSWORD)
+                preferences.remove(KEY_USER_PHONE)
+                preferences.remove(KEY_USER_HOME_LOCATION)
+                preferences.remove(KEY_USER_DEFAULT_TRAVELERS)
+                preferences.remove(KEY_USER_CURRENCY)
+                preferences.remove(KEY_USER_LANGUAGE)
+                preferences.remove(KEY_USER_TRAVEL_STYLE)
                 preferences[KEY_IS_LOGGED_IN] = false
             }
         } catch (e: Exception) {

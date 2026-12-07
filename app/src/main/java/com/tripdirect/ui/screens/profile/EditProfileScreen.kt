@@ -25,10 +25,10 @@ fun EditProfileScreen(
 ) {
     val profile by viewModel.profile.collectAsState()
 
-    var name by remember { mutableStateOf(profile.name) }
-    var email by remember { mutableStateOf(profile.email) }
-    var phone by remember { mutableStateOf(profile.phone) }
-    var homeLocation by remember { mutableStateOf(profile.homeLocation) }
+    var name by remember(profile) { mutableStateOf(profile.name) }
+    var email by remember(profile) { mutableStateOf(profile.email) }
+    var phone by remember(profile) { mutableStateOf(profile.phone) }
+    var homeLocation by remember(profile) { mutableStateOf(profile.homeLocation) }
 
     Scaffold(
         topBar = {

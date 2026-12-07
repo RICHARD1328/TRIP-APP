@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -48,9 +49,15 @@ fun HomeScreen(
     onNavigateToHotelsSearch: () -> Unit,
     onNavigateToTransportSearch: () -> Unit,
     onNavigateToComparison: () -> Unit,
-    onNavigateToItinerary: () -> Unit
+    onNavigateToItinerary: () -> Unit,
+    onNavigateToProfile: () -> Unit = {}
 ) {
+    LaunchedEffect(Unit) {
+        viewModel.loadHomeData()
+    }
+
     val currentUser by viewModel.currentUser.collectAsState()
+    val homeLocation by viewModel.homeLocation.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val isSearchActive by viewModel.isSearchActive.collectAsState()
     val searchResults by viewModel.searchResults.collectAsState()
@@ -89,7 +96,12 @@ fun HomeScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)
         ) {
         item {
-            HomeTopBar(currentUser = currentUser)
+            HomeTopBar(
+                currentUser = currentUser,
+                homeLocation = homeLocation,
+                onLocationClick = onNavigateToProfile,
+                onProfileClick = onNavigateToProfile
+            )
         }
 
         item {

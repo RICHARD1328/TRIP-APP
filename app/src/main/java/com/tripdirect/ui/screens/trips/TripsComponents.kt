@@ -222,7 +222,11 @@ fun FeaturedNextAdventureCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 12.dp)
+                    ) {
                         Text(
                             text = "₹${trip.estimatedCost} estimated",
                             style = MaterialTheme.typography.titleMedium,
@@ -238,9 +242,15 @@ fun FeaturedNextAdventureCard(
 
                     Button(
                         onClick = onViewItinerary,
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
                     ) {
-                        Text("VIEW ITINERARY", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "VIEW ITINERARY",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
             }
@@ -418,7 +428,11 @@ fun TripHeroCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 12.dp)
+                    ) {
                         Text(
                             text = "₹${trip.estimatedCost}",
                             style = MaterialTheme.typography.titleLarge,
@@ -439,9 +453,15 @@ fun TripHeroCard(
                     Button(
                         onClick = onViewTrip,
                         shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                     ) {
-                        Text("VIEW TRIP", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "VIEW TRIP",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
             }
@@ -934,9 +954,15 @@ fun HotelPreviewCard(
                         onClick = onViewHotel,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(vertical = 4.dp)
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                     ) {
-                        Text("VIEW HOTEL", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "VIEW HOTEL",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
             }
@@ -1239,6 +1265,7 @@ fun MapPreviewCard(
 }
 
 // 18. SAVED PLACES
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SavedPlacesSection(
     savedPlaces: List<Pair<String, Boolean>>,
@@ -1252,15 +1279,16 @@ fun SavedPlacesSection(
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(bottom = 6.dp)
         )
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             savedPlaces.forEach { (place, isSaved) ->
                 FilterChip(
                     selected = isSaved,
                     onClick = { onToggleSave(place) },
-                    label = { Text(place) },
+                    label = { Text(place, maxLines = 1, softWrap = false) },
                     leadingIcon = {
                         Icon(
                             if (isSaved) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder,

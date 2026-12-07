@@ -1,5 +1,6 @@
 package com.tripdirect.ui.screens.planner
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -16,8 +17,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.tripdirect.data.model.UserTripSummary
 import com.tripdirect.ui.components.planner.BudgetSummaryCard
 import com.tripdirect.ui.components.planner.TripDayCard
 import com.tripdirect.viewmodel.TripPlannerViewModel
@@ -28,8 +31,10 @@ fun GeneratedTripScreen(
     viewModel: TripPlannerViewModel,
     onNavigateBack: () -> Unit,
     onNavigateToDay: (Int) -> Unit,
-    onNavigateToEdit: () -> Unit
+    onNavigateToEdit: () -> Unit,
+    onSaveTrip: (UserTripSummary) -> Unit = {}
 ) {
+    val context = LocalContext.current
     val tripPlan by viewModel.tripPlan.collectAsState()
 
     val plan = tripPlan
@@ -62,24 +67,50 @@ fun GeneratedTripScreen(
                 tonalElevation = 8.dp
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
+                    val saveCurrentPlan = {
+                        onSaveTrip(
+                            UserTripSummary(
+                                id = plan.id.ifBlank { "trip_${System.currentTimeMillis()}" },
+                                title = plan.destination,
+                                dates = "${plan.startDate} - ${plan.endDate}",
+                                durationDays = plan.days.size.coerceAtLeast(1),
+                                travelersCount = plan.travelers,
+                                estimatedBudget = (if (plan.budgetSummary.total > 0) plan.budgetSummary.total else plan.budget).toDouble(),
+                                status = "UPCOMING"
+                            )
+                        )
+                        Toast.makeText(context, "Trip to ${plan.destination} saved to My Trips!", Toast.LENGTH_SHORT).show()
+                    }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = onNavigateToEdit, modifier = Modifier.weight(1f)) {
+                        OutlinedButton(
+                            onClick = onNavigateToEdit,
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
                             Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Edit")
+                            Text("Edit", maxLines = 1, softWrap = false)
                         }
-                        OutlinedButton(onClick = { viewModel.optimizeTrip() }, modifier = Modifier.weight(1f)) {
+                        OutlinedButton(
+                            onClick = { viewModel.optimizeTrip() },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
                             Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Optimize")
+                            Text("Optimize", maxLines = 1, softWrap = false)
                         }
-                        OutlinedButton(onClick = { /* Save Trip */ }, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.Favorite, contentDescription = null, modifier = Modifier.size(16.dp))
+                        OutlinedButton(
+                            onClick = saveCurrentPlan,
+                            modifier = Modifier.weight(0.6f),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                        ) {
+                            Icon(Icons.Default.Favorite, contentDescription = "Save Trip", modifier = Modifier.size(16.dp))
                         }
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    Button(onClick = { /* Add to my trip */ }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Add to My Trip")
+                    Button(onClick = saveCurrentPlan, modifier = Modifier.fillMaxWidth()) {
+                        Text("Add to My Trip", maxLines = 1, softWrap = false)
                     }
                 }
             }

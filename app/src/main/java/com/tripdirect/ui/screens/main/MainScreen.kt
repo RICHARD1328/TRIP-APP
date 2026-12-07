@@ -7,16 +7,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.tripdirect.data.model.UserTripSummary
 import com.tripdirect.ui.components.TripDirectBottomNavigation
 import com.tripdirect.ui.screens.home.HomeScreen
 import com.tripdirect.ui.screens.explore.ExplorePlacesScreen
 import com.tripdirect.ui.screens.trips.TripsScreen
+import com.tripdirect.viewmodel.AuthViewModel
 import com.tripdirect.viewmodel.ExplorePlacesViewModel
 import com.tripdirect.viewmodel.HomeViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -30,6 +33,10 @@ fun MainScreen(
     homeViewModel: HomeViewModel,
     exploreViewModel: ExplorePlacesViewModel,
     plannerViewModel: TripPlannerViewModel = viewModel(),
+    profileViewModel: ProfileViewModel = viewModel(),
+    authViewModel: AuthViewModel? = null,
+    onLogout: () -> Unit = {},
+    onSaveTrip: (UserTripSummary) -> Unit = { profileViewModel.addTrip(it) },
     onNavigateToSearch: () -> Unit,
     onNavigateToDestination: (String) -> Unit,
     onNavigateToPlaceDetails: (String) -> Unit,
@@ -45,7 +52,8 @@ fun MainScreen(
     onNavigateToServerSettings: () -> Unit = {}
 ) {
     var currentRoute by rememberSaveable { mutableStateOf("home") }
-    val profileViewModel: ProfileViewModel = viewModel()
+    val userProfile by profileViewModel.profile.collectAsState()
+    val travelPrefs by profileViewModel.travelPreferences.collectAsState()
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -70,7 +78,8 @@ fun MainScreen(
                         onNavigateToHotelsSearch = onNavigateToHotelsSearch,
                         onNavigateToTransportSearch = onNavigateToTransportSearch,
                         onNavigateToComparison = onNavigateToComparison,
-                        onNavigateToItinerary = onNavigateToItinerary
+                        onNavigateToItinerary = onNavigateToItinerary,
+                        onNavigateToProfile = { currentRoute = "profile" }
                     )
                 }
                 "explore" -> {
@@ -82,6 +91,7 @@ fun MainScreen(
                 }
                 "trips" -> {
                     TripsScreen(
+                        profileViewModel = profileViewModel,
                         onNavigateToHotels = onNavigateToHotelsSearch,
                         onNavigateToTransport = onNavigateToTransportSearch,
                         onNavigateToPlaces = { currentRoute = "explore" },
@@ -95,8 +105,12 @@ fun MainScreen(
                     )
                 }
                 "planner" -> {
+                    val styleName = travelPrefs.travelStyle.name.lowercase().replaceFirstChar { it.uppercase() }
                     AITripPlannerScreen(
                         viewModel = plannerViewModel,
+                        defaultFromLocation = userProfile.homeLocation,
+                        defaultTravelStyle = styleName,
+                        onSaveTrip = onSaveTrip,
                         onNavigateBack = { currentRoute = "home" },
                         onNavigateToComparison = onNavigateToComparison,
                         onGenerate = onNavigateToPlanningProgress
@@ -105,6 +119,8 @@ fun MainScreen(
                 "profile" -> {
                     ProfileScreen(
                         viewModel = profileViewModel,
+                        authViewModel = authViewModel,
+                        onLogout = onLogout,
                         onNavigateToTrips = { currentRoute = "trips" },
                         onNavigateToComparison = onNavigateToComparison,
                         onNavigateToPlaceDetails = onNavigateToPlaceDetails,

@@ -2,6 +2,7 @@ package com.tripdirect.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tripdirect.data.UserPreferencesManager
 import com.tripdirect.data.model.Attraction
 import com.tripdirect.data.model.Destination
 import com.tripdirect.data.model.Hotel
@@ -16,11 +17,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 class HomeViewModel(
-    private val homeRepository: HomeRepository = MockHomeRepository()
+    private val homeRepository: HomeRepository = MockHomeRepository(),
+    private val preferencesManager: UserPreferencesManager? = null
 ) : ViewModel() {
 
     private val _currentUser = MutableStateFlow<User?>(null)
     val currentUser: StateFlow<User?> = _currentUser.asStateFlow()
+
+    private val _homeLocation = MutableStateFlow("")
+    val homeLocation: StateFlow<String> = _homeLocation.asStateFlow()
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -50,7 +55,22 @@ class HomeViewModel(
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
     init {
+        observeUserPreferences()
         loadHomeData()
+    }
+
+    private fun observeUserPreferences() {
+        preferencesManager ?: return
+        viewModelScope.launch {
+            preferencesManager.userProfileFlow.collect { prefs ->
+                _currentUser.value = if (prefs.name.isNotBlank() || prefs.email.isNotBlank()) {
+                    User(id = "local_user", name = prefs.name, email = prefs.email)
+                } else {
+                    null
+                }
+                _homeLocation.value = prefs.homeLocation
+            }
+        }
     }
 
     fun loadHomeData() {
@@ -59,8 +79,11 @@ class HomeViewModel(
             _errorMessage.value = null
 
             try {
-                // In a real app, you might use async/await to load these in parallel
-                homeRepository.getCurrentUser().onSuccess { _currentUser.value = it }
+                homeRepository.getCurrentUser().onSuccess { user ->
+                    if (user != null) _currentUser.value = user
+                }
+                val loc = homeRepository.getHomeLocation()
+                if (loc.isNotBlank()) _homeLocation.value = loc
                 homeRepository.getPopularDestinations().onSuccess { _popularDestinations.value = it }
                 homeRepository.getPopularAttractions().onSuccess { _popularAttractions.value = it }
                 homeRepository.getRecommendedHotels().onSuccess { _recommendedHotels.value = it }

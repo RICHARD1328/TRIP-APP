@@ -39,6 +39,7 @@ fun MyTripsScreen(
     ) { paddingValues ->
         Box(modifier = Modifier.padding(paddingValues)) {
             TripsScreen(
+                profileViewModel = viewModel,
                 onNavigateToItinerary = onNavigateToItinerary
             )
         }

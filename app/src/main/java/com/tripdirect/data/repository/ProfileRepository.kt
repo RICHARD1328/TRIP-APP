@@ -1,5 +1,6 @@
 package com.tripdirect.data.repository
 
+import com.tripdirect.data.UserPreferencesManager
 import com.tripdirect.data.local.database.TripDirectDatabase
 import com.tripdirect.data.local.entity.SavedPlaceEntity
 import com.tripdirect.data.local.entity.TripEntity
@@ -7,9 +8,11 @@ import com.tripdirect.data.model.BudgetPreference
 import com.tripdirect.data.model.NotificationSettings
 import com.tripdirect.data.model.SavedPlace
 import com.tripdirect.data.model.TravelPreference
+import com.tripdirect.data.model.TravelStyle
 import com.tripdirect.data.model.UserProfile
 import com.tripdirect.data.model.UserStats
 import com.tripdirect.data.model.UserTripSummary
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -34,76 +37,103 @@ interface ProfileRepository {
 }
 
 class MockProfileRepository(
-    private val database: TripDirectDatabase? = null
+    private val database: TripDirectDatabase? = null,
+    private val preferencesManager: UserPreferencesManager? = null,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ProfileRepository {
 
-    private var currentProfile = UserProfile(
-        id = "user_101",
-        name = "Richard Ruban Kumar",
-        email = "richardrubankumar.cse2024@citchennai.net",
-        phone = "+91 98765 43210",
-        profileImage = null,
-        homeLocation = "Chennai, Tamil Nadu"
-    )
-
-    private val defaultSavedPlaces = listOf(
-        SavedPlace("sp_1", "Ooty Botanical Garden", "Ooty, Tamil Nadu", 4.6f, "Attraction", null, "Ooty"),
-        SavedPlace("sp_2", "Munnar Tea Gardens", "Munnar, Kerala", 4.7f, "Nature", null, "Munnar"),
-        SavedPlace("sp_3", "Kodaikanal Lake", "Kodaikanal, Tamil Nadu", 4.5f, "Lake", null, "Kodaikanal"),
-        SavedPlace("sp_4", "Doddabetta Peak", "Ooty, Tamil Nadu", 4.6f, "Viewpoint", null, "Ooty"),
-        SavedPlace("sp_5", "Pondicherry Promenade Beach", "Pondicherry", 4.4f, "Beach", null, "Pondicherry")
-    )
-
-    private val defaultUserTrips = listOf(
-        UserTripSummary("t_1", "Ooty Family Nature Trip", "12 Aug - 15 Aug 2026", 3, 2, 8500.0, "UPCOMING"),
-        UserTripSummary("t_2", "Munnar Weekend Getaway", "24 Sep - 26 Sep 2026", 2, 2, 6200.0, "UPCOMING"),
-        UserTripSummary("t_3", "Pondicherry Beach & Heritage", "10 Jun - 12 Jun 2026", 2, 1, 4800.0, "COMPLETED"),
-        UserTripSummary("t_4", "Kodaikanal Monsoon Trail", "15 May - 18 May 2026", 3, 4, 11500.0, "COMPLETED")
-    )
+    private var currentProfile = UserProfile()
+    private val inMemorySavedPlaces = mutableListOf<SavedPlace>()
+    private val inMemoryTrips = mutableListOf<UserTripSummary>()
 
     private var travelPrefs = TravelPreference()
     private var budgetPrefs = BudgetPreference()
     private var notificationPrefs = NotificationSettings()
 
-    override suspend fun getProfile(): UserProfile {
-        return currentProfile
+    private fun computeFinancials(trips: List<UserTripSummary>): Triple<Int, Int, Int> {
+        val selfPlanned = trips.sumOf { it.estimatedBudget.toInt() }
+        val tourPackage = (selfPlanned * 1.25).toInt()
+        val savings = (tourPackage - selfPlanned).coerceAtLeast(0)
+        return Triple(savings, tourPackage, selfPlanned)
     }
 
-    override suspend fun updateProfile(profile: UserProfile): UserProfile {
+    override suspend fun getProfile(): UserProfile = withContext(ioDispatcher) {
+        val prefs = preferencesManager?.getUserProfilePreferences()
+        val trips = getUserTrips()
+        val places = getSavedPlaces()
+        val (savings, tourPkg, selfPlan) = computeFinancials(trips)
+        val completedCount = trips.count { it.status.equals("COMPLETED", ignoreCase = true) }
+
+        currentProfile = if (prefs != null) {
+            currentProfile.copy(
+                id = if (prefs.email.isNotBlank()) "user_${prefs.email.hashCode()}" else "",
+                name = prefs.name,
+                email = prefs.email,
+                phone = prefs.phone,
+                homeLocation = prefs.homeLocation,
+                defaultTravelers = prefs.defaultTravelers,
+                preferredCurrency = prefs.preferredCurrency,
+                preferredLanguage = prefs.preferredLanguage,
+                totalSavings = savings,
+                tourPackageSpent = tourPkg,
+                selfPlanSpent = selfPlan,
+                placesVisitedCount = completedCount,
+                favoritesCount = places.size
+            )
+        } else {
+            currentProfile.copy(
+                totalSavings = savings,
+                tourPackageSpent = tourPkg,
+                selfPlanSpent = selfPlan,
+                placesVisitedCount = completedCount,
+                favoritesCount = places.size
+            )
+        }
+        currentProfile
+    }
+
+    override suspend fun updateProfile(profile: UserProfile): UserProfile = withContext(ioDispatcher) {
+        preferencesManager?.saveUserProfileDetails(
+            name = profile.name,
+            email = profile.email,
+            phone = profile.phone,
+            homeLocation = profile.homeLocation
+        )
         currentProfile = profile
-        return currentProfile
+        currentProfile
     }
 
-    override suspend fun getUserStats(): UserStats = withContext(Dispatchers.IO) {
+    override suspend fun getUserStats(): UserStats = withContext(ioDispatcher) {
         val places = getSavedPlaces()
         val trips = getUserTrips()
+        val upcoming = trips.count { it.status.equals("UPCOMING", ignoreCase = true) }
+        val completed = trips.count { it.status.equals("COMPLETED", ignoreCase = true) }
+        val (savings, _, _) = computeFinancials(trips)
         UserStats(
             totalTrips = trips.size,
+            upcomingTrips = upcoming,
+            completedTrips = completed,
+            placesVisited = completed,
+            totalSaved = savings,
+            favorites = places.size,
             savedPlaces = places.size,
-            itineraries = 3,
-            reviews = 8
+            itineraries = trips.size,
+            reviews = 0
         )
     }
 
-    override suspend fun getSavedPlaces(): List<SavedPlace> = withContext(Dispatchers.IO) {
+    override suspend fun getSavedPlaces(): List<SavedPlace> = withContext(ioDispatcher) {
         database?.let { db ->
             try {
-                val list = db.savedPlaceDao().getSavedPlacesList()
-                if (list.isNotEmpty()) {
-                    return@withContext list.map { it.toDomainModel() }
-                } else {
-                    val entities = defaultSavedPlaces.map { SavedPlaceEntity.fromDomainModel(it) }
-                    db.savedPlaceDao().insertSavedPlaces(entities)
-                    return@withContext defaultSavedPlaces
-                }
+                return@withContext db.savedPlaceDao().getSavedPlacesList().map { it.toDomainModel() }
             } catch (e: Exception) {
                 // Ignore
             }
         }
-        defaultSavedPlaces
+        inMemorySavedPlaces.toList()
     }
 
-    override suspend fun addSavedPlace(place: SavedPlace): List<SavedPlace> = withContext(Dispatchers.IO) {
+    override suspend fun addSavedPlace(place: SavedPlace): List<SavedPlace> = withContext(ioDispatcher) {
         database?.let { db ->
             try {
                 db.savedPlaceDao().insertSavedPlace(SavedPlaceEntity.fromDomainModel(place))
@@ -112,10 +142,13 @@ class MockProfileRepository(
                 // Ignore
             }
         }
-        (defaultSavedPlaces + place).distinctBy { it.id }
+        if (inMemorySavedPlaces.none { it.id == place.id }) {
+            inMemorySavedPlaces.add(place)
+        }
+        inMemorySavedPlaces.toList()
     }
 
-    override suspend fun removeSavedPlace(placeId: String): List<SavedPlace> = withContext(Dispatchers.IO) {
+    override suspend fun removeSavedPlace(placeId: String): List<SavedPlace> = withContext(ioDispatcher) {
         database?.let { db ->
             try {
                 db.savedPlaceDao().deleteSavedPlace(placeId)
@@ -124,10 +157,11 @@ class MockProfileRepository(
                 // Ignore
             }
         }
-        defaultSavedPlaces.filter { it.id != placeId }
+        inMemorySavedPlaces.removeAll { it.id == placeId }
+        inMemorySavedPlaces.toList()
     }
 
-    override suspend fun isPlaceSaved(placeId: String): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun isPlaceSaved(placeId: String): Boolean = withContext(ioDispatcher) {
         database?.let { db ->
             try {
                 return@withContext db.savedPlaceDao().isSaved(placeId)
@@ -135,28 +169,21 @@ class MockProfileRepository(
                 // Ignore
             }
         }
-        defaultSavedPlaces.any { it.id == placeId }
+        inMemorySavedPlaces.any { it.id == placeId }
     }
 
-    override suspend fun getUserTrips(): List<UserTripSummary> = withContext(Dispatchers.IO) {
+    override suspend fun getUserTrips(): List<UserTripSummary> = withContext(ioDispatcher) {
         database?.let { db ->
             try {
-                val list = db.tripDao().getAllTripsList()
-                if (list.isNotEmpty()) {
-                    return@withContext list.map { it.toDomainModel() }
-                } else {
-                    val entities = defaultUserTrips.map { TripEntity.fromDomainModel(it) }
-                    db.tripDao().insertTrips(entities)
-                    return@withContext defaultUserTrips
-                }
+                return@withContext db.tripDao().getAllTripsList().map { it.toDomainModel() }
             } catch (e: Exception) {
                 // Ignore
             }
         }
-        defaultUserTrips
+        inMemoryTrips.toList()
     }
 
-    override suspend fun addTrip(trip: UserTripSummary): List<UserTripSummary> = withContext(Dispatchers.IO) {
+    override suspend fun addTrip(trip: UserTripSummary): List<UserTripSummary> = withContext(ioDispatcher) {
         database?.let { db ->
             try {
                 db.tripDao().insertTrip(TripEntity.fromDomainModel(trip))
@@ -165,10 +192,12 @@ class MockProfileRepository(
                 // Ignore
             }
         }
-        (defaultUserTrips + trip).distinctBy { it.id }
+        inMemoryTrips.removeAll { it.id == trip.id }
+        inMemoryTrips.add(0, trip)
+        inMemoryTrips.toList()
     }
 
-    override suspend fun updateTrip(trip: UserTripSummary): List<UserTripSummary> = withContext(Dispatchers.IO) {
+    override suspend fun updateTrip(trip: UserTripSummary): List<UserTripSummary> = withContext(ioDispatcher) {
         database?.let { db ->
             try {
                 db.tripDao().updateTrip(TripEntity.fromDomainModel(trip))
@@ -177,13 +206,12 @@ class MockProfileRepository(
                 // Ignore
             }
         }
-        val current = defaultUserTrips.toMutableList()
-        val index = current.indexOfFirst { it.id == trip.id }
-        if (index != -1) current[index] = trip
-        current
+        val index = inMemoryTrips.indexOfFirst { it.id == trip.id }
+        if (index != -1) inMemoryTrips[index] = trip
+        inMemoryTrips.toList()
     }
 
-    override suspend fun deleteTrip(tripId: String): List<UserTripSummary> = withContext(Dispatchers.IO) {
+    override suspend fun deleteTrip(tripId: String): List<UserTripSummary> = withContext(ioDispatcher) {
         database?.let { db ->
             try {
                 db.tripDao().deleteTrip(tripId)
@@ -193,15 +221,26 @@ class MockProfileRepository(
                 // Ignore
             }
         }
-        defaultUserTrips.filter { it.id != tripId }
+        inMemoryTrips.removeAll { it.id == tripId }
+        inMemoryTrips.toList()
     }
 
     override suspend fun getTravelPreferences(): TravelPreference {
+        val styleName = preferencesManager?.getUserProfilePreferences()?.travelStyle
+        val parsedStyle = styleName?.let {
+            TravelStyle.entries.firstOrNull { entry -> entry.name.equals(it, ignoreCase = true) }
+        }
+        if (parsedStyle != null) {
+            travelPrefs = travelPrefs.copy(travelStyle = parsedStyle)
+        }
         return travelPrefs
     }
 
     override suspend fun updateTravelPreferences(prefs: TravelPreference): TravelPreference {
         travelPrefs = prefs
+        preferencesManager?.saveTravelStyle(
+            prefs.travelStyle.name.lowercase().replaceFirstChar { it.uppercase() }
+        )
         return travelPrefs
     }
 

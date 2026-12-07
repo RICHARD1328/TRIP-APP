@@ -2,6 +2,8 @@ package com.tripdirect.data.repository
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Hotel
+import com.tripdirect.data.UserPreferencesManager
+import com.tripdirect.data.local.database.TripDirectDatabase
 import com.tripdirect.data.model.Attraction
 import com.tripdirect.data.model.AttractionImageProvider
 import com.tripdirect.data.model.Destination
@@ -12,6 +14,7 @@ import kotlinx.coroutines.delay
 
 interface HomeRepository {
     suspend fun getCurrentUser(): Result<User?>
+    suspend fun getHomeLocation(): String = ""
     suspend fun getPopularDestinations(): Result<List<Destination>>
     suspend fun getPopularAttractions(): Result<List<Attraction>>
     suspend fun getRecommendedHotels(): Result<List<Hotel>>
@@ -26,7 +29,9 @@ data class SearchResults(
 )
 
 class MockHomeRepository(
-    private val destinationRepository: DestinationRepository = DestinationRepository()
+    private val destinationRepository: DestinationRepository = DestinationRepository(),
+    private val preferencesManager: UserPreferencesManager? = null,
+    private val database: TripDirectDatabase? = null
 ) : HomeRepository {
 
     private val popularAttractionsList = listOf(
@@ -127,8 +132,21 @@ class MockHomeRepository(
     )
 
     override suspend fun getCurrentUser(): Result<User?> {
-        delay(100)
-        return Result.success(User("1", "Richard", "demo@tripdirect.com"))
+        val registered = preferencesManager?.getRegisteredUser()
+        val user = if (registered != null) {
+            User(
+                id = "local_user",
+                name = registered.fullName,
+                email = registered.email
+            )
+        } else {
+            null
+        }
+        return Result.success(user)
+    }
+
+    override suspend fun getHomeLocation(): String {
+        return preferencesManager?.getUserProfilePreferences()?.homeLocation.orEmpty()
     }
 
     override suspend fun getPopularDestinations(): Result<List<Destination>> {
@@ -147,9 +165,24 @@ class MockHomeRepository(
     }
 
     override suspend fun getActiveTrip(): Result<Trip?> {
-        delay(100)
+        val trips = try {
+            database?.tripDao()?.getAllTripsList().orEmpty()
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val active = trips.firstOrNull { it.status.equals("UPCOMING", ignoreCase = true) }
+            ?: trips.firstOrNull()
         return Result.success(
-            Trip("t1", "Ooty", 3, 2, 10000, 70)
+            active?.let {
+                Trip(
+                    id = it.id,
+                    destinationName = it.title,
+                    durationDays = it.durationDays,
+                    travelersCount = it.travelersCount,
+                    budget = it.estimatedBudget.toInt(),
+                    progressPercentage = if (it.status.equals("COMPLETED", ignoreCase = true)) 100 else 60
+                )
+            }
         )
     }
 

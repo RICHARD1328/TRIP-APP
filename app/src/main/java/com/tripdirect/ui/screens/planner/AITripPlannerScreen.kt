@@ -31,6 +31,9 @@ import java.util.Locale
 @Composable
 fun AITripPlannerScreen(
     viewModel: TripPlannerViewModel,
+    defaultFromLocation: String = "",
+    defaultTravelStyle: String = "Balanced",
+    onSaveTrip: (UserTripSummary) -> Unit = {},
     onNavigateBack: () -> Unit = {},
     onGenerate: () -> Unit = {},
     onNavigateToComparison: () -> Unit = {},
@@ -39,6 +42,9 @@ fun AITripPlannerScreen(
     val context = LocalContext.current
 
     // Input States
+    var fromLocation by remember(defaultFromLocation) {
+        mutableStateOf(defaultFromLocation.substringBefore(",").trim())
+    }
     var destination by remember { mutableStateOf("Ooty") }
     var startDate by remember { mutableStateOf("20 Aug 2026") }
     var endDate by remember { mutableStateOf("23 Aug 2026") }
@@ -46,7 +52,7 @@ fun AITripPlannerScreen(
     var childrenCount by remember { mutableStateOf(0) }
     var budget by remember { mutableStateOf("₹10,000") }
     val selectedPreferences = remember { mutableStateOf(setOf("Nature", "Food", "Photography")) }
-    var selectedStyle by remember { mutableStateOf("Balanced") }
+    var selectedStyle by remember(defaultTravelStyle) { mutableStateOf(defaultTravelStyle) }
 
     // Loading & Generated State
     var isGenerating by remember { mutableStateOf(false) }
@@ -124,6 +130,8 @@ fun AITripPlannerScreen(
                 // Main Trip Planner Input Form
                 item {
                     MainTripPlannerCard(
+                        fromLocation = fromLocation,
+                        onFromLocationChange = { fromLocation = it },
                         destination = destination,
                         onDestinationChange = { destination = it; it },
                         startDate = startDate,
@@ -144,7 +152,9 @@ fun AITripPlannerScreen(
                         selectedStyle = selectedStyle,
                         onStyleSelect = { selectedStyle = it },
                         onGenerateClick = {
-                            if (destination.isBlank()) {
+                            if (fromLocation.isBlank()) {
+                                Toast.makeText(context, "Please enter your starting city.", Toast.LENGTH_SHORT).show()
+                            } else if (destination.isBlank()) {
                                 Toast.makeText(context, "Please enter a destination.", Toast.LENGTH_SHORT).show()
                             } else {
                                 val parsedStart = try {
@@ -157,7 +167,7 @@ fun AITripPlannerScreen(
                                 } catch (_: Exception) {
                                     parsedStart.plusDays(3)
                                 }
-                                viewModel.setFromLocation("Chennai")
+                                viewModel.setFromLocation(fromLocation.trim())
                                 viewModel.setDestination(destination.trim())
                                 viewModel.setTravelers(adultsCount + childrenCount)
                                 viewModel.setBudget(budget)
@@ -249,20 +259,21 @@ fun AITripPlannerScreen(
 
                                 HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
 
+                                val originText = fromLocation.trim().ifBlank { "Your City" }
                                 Text("DAY 1", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.secondary)
-                                Text("• Chennai ➔ Ooty (Train / Private Cab - Estimated)", style = MaterialTheme.typography.bodySmall)
-                                Text("• Hotel Check-in at Ooty View Resort (Estimated)", style = MaterialTheme.typography.bodySmall)
-                                Text("• Ooty Lake Boat Ride (Entry fee ₹50 - Verified)", style = MaterialTheme.typography.bodySmall)
+                                Text("• $originText ➔ $destination (Train / Private Cab - Estimated)", style = MaterialTheme.typography.bodySmall)
+                                Text("• Hotel Check-in at $destination Resort (Estimated)", style = MaterialTheme.typography.bodySmall)
+                                Text("• Local Sightseeing Tour", style = MaterialTheme.typography.bodySmall)
 
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text("DAY 2", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.secondary)
-                                Text("• Botanical Garden & Tea Museum Tour", style = MaterialTheme.typography.bodySmall)
-                                Text("• Doddabetta Peak Viewpoint", style = MaterialTheme.typography.bodySmall)
+                                Text("• Key Attractions & Scenic Spots", style = MaterialTheme.typography.bodySmall)
+                                Text("• Popular Viewpoints & Local Cuisine", style = MaterialTheme.typography.bodySmall)
 
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text("DAY 3", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.secondary)
-                                Text("• Coonoor Sightseeing & Sim's Park", style = MaterialTheme.typography.bodySmall)
-                                Text("• Return journey to Chennai", style = MaterialTheme.typography.bodySmall)
+                                Text("• Morning Exploration & Souvenir Shopping", style = MaterialTheme.typography.bodySmall)
+                                Text("• Return journey to $originText", style = MaterialTheme.typography.bodySmall)
 
                                 Spacer(modifier = Modifier.height(14.dp))
 
@@ -272,19 +283,31 @@ fun AITripPlannerScreen(
                                 ) {
                                     Button(
                                         onClick = {
+                                            val numericBudget = budget.replace(Regex("[^0-9]"), "").toDoubleOrNull() ?: 10000.0
+                                            onSaveTrip(
+                                                UserTripSummary(
+                                                    id = "trip_${System.currentTimeMillis()}",
+                                                    title = destination.trim().ifBlank { "Trip" },
+                                                    dates = "$startDate - $endDate",
+                                                    durationDays = 3,
+                                                    travelersCount = adultsCount + childrenCount,
+                                                    estimatedBudget = numericBudget,
+                                                    status = "UPCOMING"
+                                                )
+                                            )
                                             Toast.makeText(context, "Trip saved to My Trips!", Toast.LENGTH_SHORT).show()
                                         },
                                         modifier = Modifier.weight(1f),
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
-                                        Text("SAVE TRIP", fontWeight = FontWeight.Bold)
+                                        Text("SAVE TRIP", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                                     }
                                     OutlinedButton(
                                         onClick = { isPlanGenerated = false },
                                         modifier = Modifier.weight(1f),
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
-                                        Text("EDIT PLAN", fontWeight = FontWeight.Bold)
+                                        Text("EDIT PLAN", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                                     }
                                 }
                             }
@@ -368,7 +391,10 @@ fun AITripPlannerScreen(
 
     // Sub Tool Dialogs
     if (showBudgetEstimator) BudgetEstimatorDialog(destination = destination, onDismiss = { showBudgetEstimator = false })
-    if (showRouteFinder) BestRouteFinderDialog(onDismiss = { showRouteFinder = false })
+    if (showRouteFinder) BestRouteFinderDialog(
+        defaultStartLocation = fromLocation,
+        onDismiss = { showRouteFinder = false }
+    )
     if (showStayRecommender) StayRecommenderDialog(onDismiss = { showStayRecommender = false })
     if (showFoodRecommender) FoodRecommenderDialog(onDismiss = { showFoodRecommender = false })
     if (showWeather) WeatherForecastDialog(onDismiss = { showWeather = false })

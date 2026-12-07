@@ -6,6 +6,7 @@ import com.tripdirect.data.model.BudgetPreference
 import com.tripdirect.data.model.NotificationSettings
 import com.tripdirect.data.model.SavedPlace
 import com.tripdirect.data.model.TravelPreference
+import com.tripdirect.data.model.TravelStyle
 import com.tripdirect.data.model.UserProfile
 import com.tripdirect.data.model.UserStats
 import com.tripdirect.data.model.UserTripSummary
@@ -54,14 +55,47 @@ class ProfileViewModel(
         loadProfileData()
     }
 
+    private fun syncStatsAndProfile(
+        trips: List<UserTripSummary>,
+        places: List<SavedPlace>
+    ) {
+        val upcoming = trips.count { it.status.equals("UPCOMING", ignoreCase = true) }
+        val completed = trips.count { it.status.equals("COMPLETED", ignoreCase = true) }
+        val selfPlan = trips.sumOf { it.estimatedBudget.toInt() }
+        val tourPkg = (selfPlan * 1.25).toInt()
+        val savings = (tourPkg - selfPlan).coerceAtLeast(0)
+
+        _stats.value = _stats.value.copy(
+            totalTrips = trips.size,
+            upcomingTrips = upcoming,
+            completedTrips = completed,
+            placesVisited = completed,
+            totalSaved = savings,
+            favorites = places.size,
+            savedPlaces = places.size,
+            itineraries = trips.size
+        )
+        _profile.value = _profile.value.copy(
+            totalSavings = savings,
+            tourPackageSpent = tourPkg,
+            selfPlanSpent = selfPlan,
+            placesVisitedCount = completed,
+            favoritesCount = places.size
+        )
+    }
+
     fun loadProfileData() {
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                _profile.value = repository.getProfile()
-                _stats.value = repository.getUserStats()
-                _savedPlaces.value = repository.getSavedPlaces()
-                _trips.value = repository.getUserTrips()
+                val loadedProfile = repository.getProfile()
+                val loadedPlaces = repository.getSavedPlaces()
+                val loadedTrips = repository.getUserTrips()
+                _profile.value = loadedProfile
+                _savedPlaces.value = loadedPlaces
+                _trips.value = loadedTrips
+                syncStatsAndProfile(loadedTrips, loadedPlaces)
+                _selectedLanguage.value = loadedProfile.preferredLanguage.ifBlank { "English" }
                 _travelPreferences.value = repository.getTravelPreferences()
                 _budgetPreferences.value = repository.getBudgetPreferences()
                 _notificationSettings.value = repository.getNotificationSettings()
@@ -76,10 +110,10 @@ class ProfileViewModel(
     fun updateProfile(name: String, email: String, phone: String, homeLocation: String) {
         viewModelScope.launch {
             val updated = _profile.value.copy(
-                name = name,
-                email = email,
-                phone = phone,
-                homeLocation = homeLocation
+                name = name.trim(),
+                email = email.trim(),
+                phone = phone.trim(),
+                homeLocation = homeLocation.trim()
             )
             val saved = repository.updateProfile(updated)
             _profile.value = saved
@@ -91,7 +125,7 @@ class ProfileViewModel(
         viewModelScope.launch {
             val updatedList = repository.addSavedPlace(place)
             _savedPlaces.value = updatedList
-            _stats.value = _stats.value.copy(savedPlaces = updatedList.size)
+            syncStatsAndProfile(_trips.value, updatedList)
             _statusMessage.value = "Place saved to Favorites!"
         }
     }
@@ -100,7 +134,7 @@ class ProfileViewModel(
         viewModelScope.launch {
             val updatedList = repository.removeSavedPlace(placeId)
             _savedPlaces.value = updatedList
-            _stats.value = _stats.value.copy(savedPlaces = updatedList.size)
+            syncStatsAndProfile(_trips.value, updatedList)
             _statusMessage.value = "Place removed from Saved."
         }
     }
@@ -109,7 +143,7 @@ class ProfileViewModel(
         viewModelScope.launch {
             val updated = repository.addTrip(trip)
             _trips.value = updated
-            _stats.value = _stats.value.copy(totalTrips = updated.size)
+            syncStatsAndProfile(updated, _savedPlaces.value)
             _statusMessage.value = "Trip \"${trip.title}\" saved!"
         }
     }
@@ -118,6 +152,7 @@ class ProfileViewModel(
         viewModelScope.launch {
             val updated = repository.updateTrip(trip)
             _trips.value = updated
+            syncStatsAndProfile(updated, _savedPlaces.value)
             _statusMessage.value = "Trip updated."
         }
     }
@@ -126,9 +161,15 @@ class ProfileViewModel(
         viewModelScope.launch {
             val updated = repository.deleteTrip(tripId)
             _trips.value = updated
-            _stats.value = _stats.value.copy(totalTrips = updated.size)
+            syncStatsAndProfile(updated, _savedPlaces.value)
             _statusMessage.value = "Trip deleted."
         }
+    }
+
+    fun updateTravelStyle(styleName: String) {
+        val style = TravelStyle.entries.firstOrNull { it.name.equals(styleName, ignoreCase = true) }
+            ?: TravelStyle.BALANCED
+        updateTravelPreferences(_travelPreferences.value.copy(travelStyle = style))
     }
 
     fun updateTravelPreferences(prefs: TravelPreference) {

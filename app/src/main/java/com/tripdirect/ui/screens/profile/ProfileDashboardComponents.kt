@@ -80,14 +80,14 @@ fun ProfileHeaderCard(
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = profile.name,
+                text = profile.name.ifBlank { "Traveler" },
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
 
             Text(
-                text = profile.email,
+                text = profile.email.ifBlank { "Tap Edit Profile to add your details" },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -193,6 +193,9 @@ private fun String?.isNull_or_blank() = this == null || this.isBlank()
 // 5. TRAVEL SAVINGS CARD
 @Composable
 fun TravelSavingsCard(
+    totalSavings: Int = 0,
+    tourPackageSpent: Int = 0,
+    selfPlanSpent: Int = 0,
     onViewSavings: () -> Unit
 ) {
     Card(
@@ -209,7 +212,16 @@ fun TravelSavingsCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            Text("You saved ₹8,500 through self-planned trips.", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(
+                text = if (totalSavings > 0) {
+                    "You saved ₹$totalSavings through self-planned trips."
+                } else {
+                    "Plan trips directly to track your savings vs. tour packages."
+                },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
 
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -219,15 +231,15 @@ fun TravelSavingsCard(
             ) {
                 Column {
                     Text("Tour Packages", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f))
-                    Text("₹42,000", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.7f))
+                    Text("₹$tourPackageSpent", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.7f))
                 }
                 Column {
                     Text("Self Planned", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f))
-                    Text("₹33,500", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("₹$selfPlanSpent", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Color.White)
                 }
                 Column {
                     Text("Potential Savings", style = MaterialTheme.typography.labelSmall, color = Color(0xFF4CAF50))
-                    Text("₹8,500", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color(0xFF4CAF50))
+                    Text("₹$totalSavings", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color(0xFF4CAF50))
                 }
             }
 
@@ -242,7 +254,7 @@ fun TravelSavingsCard(
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50))
             ) {
-                Text("VIEW SAVINGS", fontWeight = FontWeight.Bold, color = Color.White)
+                Text("VIEW SAVINGS", fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, softWrap = false)
             }
         }
     }
@@ -290,7 +302,7 @@ fun ProfileTravelPreferencesSection(
 }
 
 // 7. TRAVEL STYLE
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileTravelStyleSection(
     selectedStyle: String,
@@ -304,17 +316,23 @@ fun ProfileTravelStyleSection(
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(bottom = 8.dp)
         )
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             listOf("Budget", "Balanced", "Comfort", "Luxury").forEach { style ->
-                val isSelected = selectedStyle == style
+                val isSelected = selectedStyle.equals(style, ignoreCase = true)
                 FilterChip(
                     selected = isSelected,
                     onClick = { onStyleSelect(style) },
-                    label = { Text(if (isSelected) "$style ✓" else style) },
-                    modifier = Modifier.weight(1f),
+                    label = {
+                        Text(
+                            text = if (isSelected) "$style ✓" else style,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    },
                     shape = RoundedCornerShape(10.dp)
                 )
             }
@@ -412,8 +430,11 @@ fun ProfileSavedPlacesSection(
 // 9. MY TRIPS SUMMARY
 @Composable
 fun ProfileMyTripsCard(
-    upcomingCount: Int = 2,
-    completedCount: Int = 5,
+    upcomingCount: Int = 0,
+    completedCount: Int = 0,
+    totalCount: Int = upcomingCount + completedCount,
+    latestTrip: UserTripSummary? = null,
+    homeLocation: String = "",
     onViewAllTrips: () -> Unit
 ) {
     Card(
@@ -429,7 +450,7 @@ fun ProfileMyTripsCard(
             ) {
                 Text("MY TRIPS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 TextButton(onClick = onViewAllTrips) {
-                    Text("VIEW ALL TRIPS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    Text("VIEW ALL TRIPS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
             }
 
@@ -439,31 +460,98 @@ fun ProfileMyTripsCard(
             ) {
                 Text("Upcoming: $upcomingCount", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
                 Text("Completed: $completedCount", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Total: ${upcomingCount + completedCount}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text("Total: $totalCount", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             }
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Recent trip preview
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            if (latestTrip != null) {
+                val routePrefix = if (homeLocation.isNotBlank()) "${homeLocation.substringBefore(",").trim()} → " else ""
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                 ) {
-                    Column {
-                        Text("🌄 Ooty", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("Chennai → Ooty  •  Aug 20 - Aug 23", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("₹8,500 estimated", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 12.dp)
+                        ) {
+                            Text(
+                                text = "🌄 ${latestTrip.title}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "$routePrefix${latestTrip.title}  •  ${latestTrip.dates}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "₹${latestTrip.estimatedBudget.toInt()} estimated",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Button(
+                            onClick = onViewAllTrips,
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "VIEW TRIP",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
-                    Button(onClick = onViewAllTrips, shape = RoundedCornerShape(10.dp)) {
-                        Text("VIEW TRIP", style = MaterialTheme.typography.labelSmall)
+                }
+            } else {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "No trips saved yet.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f).padding(end = 12.dp)
+                        )
+                        Button(
+                            onClick = onViewAllTrips,
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "MY TRIPS",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
                 }
             }

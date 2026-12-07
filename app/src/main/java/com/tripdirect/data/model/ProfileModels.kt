@@ -1,45 +1,45 @@
 package com.tripdirect.data.model
 
 data class UserProfile(
-    val id: String = "user_101",
-    val name: String = "Richard Ruban Kumar",
-    val email: String = "richardrubankumar.cse2024@citchennai.net",
-    val phone: String = "+91 98765 43210",
+    val id: String = "",
+    val name: String = "",
+    val email: String = "",
+    val phone: String = "",
     val profileImage: String? = null,
-    val homeLocation: String = "Chennai, Tamil Nadu",
-    val country: String = "India",
-    val dateOfBirth: String = "15 Aug 2002",
+    val homeLocation: String = "",
+    val country: String = "",
+    val dateOfBirth: String = "",
     val defaultTravelers: Int = 2,
     val preferredCurrency: String = "INR ₹",
     val preferredLanguage: String = "English",
     val distanceUnit: String = "Kilometers",
-    val totalSavings: Int = 8500,
-    val tourPackageSpent: Int = 42000,
-    val selfPlanSpent: Int = 33500,
-    val placesVisitedCount: Int = 12,
-    val favoritesCount: Int = 18
+    val totalSavings: Int = 0,
+    val tourPackageSpent: Int = 0,
+    val selfPlanSpent: Int = 0,
+    val placesVisitedCount: Int = 0,
+    val favoritesCount: Int = 0
 ) {
     val initials: String
         get() {
-            val parts = name.trim().split(" ")
-            return if (parts.size >= 2) {
-                "${parts.first().take(1)}${parts.last().take(1)}".uppercase()
-            } else {
-                name.take(2).uppercase()
+            val parts = name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+            return when {
+                parts.isEmpty() -> "TD"
+                parts.size >= 2 -> "${parts.first().take(1)}${parts.last().take(1)}".uppercase()
+                else -> parts.first().take(2).uppercase()
             }
         }
 }
 
 data class UserStats(
-    val totalTrips: Int = 7,
-    val upcomingTrips: Int = 2,
-    val completedTrips: Int = 5,
-    val placesVisited: Int = 12,
-    val totalSaved: Int = 8500,
-    val favorites: Int = 18,
-    val savedPlaces: Int = 12,
-    val itineraries: Int = 3,
-    val reviews: Int = 8
+    val totalTrips: Int = 0,
+    val upcomingTrips: Int = 0,
+    val completedTrips: Int = 0,
+    val placesVisited: Int = 0,
+    val totalSaved: Int = 0,
+    val favorites: Int = 0,
+    val savedPlaces: Int = 0,
+    val itineraries: Int = 0,
+    val reviews: Int = 0
 )
 
 enum class TravelStyle {
@@ -126,7 +126,7 @@ data class NotificationSettings(
 data class LocationSettings(
     val useCurrentLocation: Boolean = true,
     val allowLocationAccess: Boolean = true,
-    val defaultStartingLocation: String = "Chennai"
+    val defaultStartingLocation: String = ""
 )
 
 data class SecuritySettings(

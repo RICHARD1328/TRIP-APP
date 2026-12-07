@@ -48,39 +48,24 @@ fun ProfileScreen(
 ) {
     val context = LocalContext.current
 
-    // State bindings
-    var userProfile by remember {
-        mutableStateOf(
-            UserProfile(
-                name = "Richard Ruban Kumar",
-                email = "richardrubankumar.cse2024@citchennai.net",
-                phone = "+91 98765 43210",
-                homeLocation = "Chennai, Tamil Nadu"
-            )
-        )
+    LaunchedEffect(Unit) {
+        viewModel.loadProfileData()
     }
 
-    val userStats = remember {
-        UserStats(totalTrips = 7, upcomingTrips = 2, completedTrips = 5, placesVisited = 12, totalSaved = 8500, favorites = 18)
-    }
-
-    val savedPlaces = remember {
-        mutableStateListOf(
-            SavedPlace("s1", "Ooty Lake", "Ooty, Tamil Nadu", 4.5f, "Nature", TripImages.OOTY_LAKE),
-            SavedPlace("s2", "Tea Gardens", "Ooty, Tamil Nadu", 4.7f, "Nature", TripImages.TEA_GARDEN),
-            SavedPlace("s3", "Doddabetta Peak", "Ooty, Tamil Nadu", 4.6f, "Viewpoint", TripImages.DODDABETTA),
-            SavedPlace("s4", "Coonoor", "Coonoor, Tamil Nadu", 4.4f, "Hills", TripImages.OOTY)
-        )
-    }
+    // Live state bindings from ProfileViewModel
+    val userProfile by viewModel.profile.collectAsState()
+    val userStats by viewModel.stats.collectAsState()
+    val savedPlaces by viewModel.savedPlaces.collectAsState()
+    val userTrips by viewModel.trips.collectAsState()
+    val travelPrefs by viewModel.travelPreferences.collectAsState()
+    val budgetPrefs by viewModel.budgetPreferences.collectAsState()
+    val notificationPrefs by viewModel.notificationSettings.collectAsState()
+    val selectedLanguage by viewModel.selectedLanguage.collectAsState()
 
     var selectedInterests by remember { mutableStateOf(setOf("🌿 Nature", "🍴 Food", "📸 Photography", "🏛 Culture")) }
-    var selectedStyle by remember { mutableStateOf("Balanced") }
+    val selectedStyle = travelPrefs.travelStyle.name.lowercase().replaceFirstChar { it.uppercase() }
 
     // Settings Toggle States
-    var tripReminders by remember { mutableStateOf(true) }
-    var priceAlerts by remember { mutableStateOf(true) }
-    var weatherAlerts by remember { mutableStateOf(true) }
-    var safetyAlerts by remember { mutableStateOf(true) }
     var useCurrentLocation by remember { mutableStateOf(true) }
 
     // Dialog Visibility
@@ -131,6 +116,9 @@ fun ProfileScreen(
             // 3. Travel Savings Card
             item {
                 TravelSavingsCard(
+                    totalSavings = userProfile.totalSavings,
+                    tourPackageSpent = userProfile.tourPackageSpent,
+                    selfPlanSpent = userProfile.selfPlanSpent,
                     onViewSavings = onNavigateToComparison
                 )
             }
@@ -151,7 +139,7 @@ fun ProfileScreen(
             item {
                 ProfileTravelStyleSection(
                     selectedStyle = selectedStyle,
-                    onStyleSelect = { selectedStyle = it }
+                    onStyleSelect = { viewModel.updateTravelStyle(it) }
                 )
             }
 
@@ -159,16 +147,21 @@ fun ProfileScreen(
             item {
                 ProfileSavedPlacesSection(
                     savedPlaces = savedPlaces,
-                    onToggleSave = { id -> savedPlaces.removeAll { it.id == id } },
+                    onToggleSave = { id -> viewModel.removeSavedPlace(id) },
                     onPlaceClick = { id -> onNavigateToPlaceDetails(id) }
                 )
             }
 
             // 7. My Trips Summary
             item {
+                val latestTrip = userTrips.firstOrNull { it.status.equals("UPCOMING", ignoreCase = true) }
+                    ?: userTrips.firstOrNull()
                 ProfileMyTripsCard(
                     upcomingCount = userStats.upcomingTrips,
                     completedCount = userStats.completedTrips,
+                    totalCount = userStats.totalTrips,
+                    latestTrip = latestTrip,
+                    homeLocation = userProfile.homeLocation,
                     onViewAllTrips = onNavigateToTrips
                 )
             }
@@ -178,10 +171,10 @@ fun ProfileScreen(
                 Column {
                     Text("BUDGET PREFERENCES", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.height(6.dp))
-                    ProfileSettingsRow(icon = Icons.Default.AccountBalanceWallet, title = "Daily Budget", subtitle = "₹2,500 / day", onClick = onNavigateToBudgetPreferences)
-                    ProfileSettingsRow(icon = Icons.Default.MonetizationOn, title = "Maximum Trip Budget", subtitle = "₹15,000 max limit", onClick = onNavigateToBudgetPreferences)
-                    ProfileSettingsRow(icon = Icons.Default.Hotel, title = "Preferred Hotel Budget", subtitle = "₹1,500 / night", onClick = onNavigateToBudgetPreferences)
-                    ProfileSettingsRow(icon = Icons.Default.DirectionsBus, title = "Preferred Transport", subtitle = "Bus • Train • Cab", onClick = onNavigateToBudgetPreferences)
+                    ProfileSettingsRow(icon = Icons.Default.AccountBalanceWallet, title = "Daily Budget", subtitle = "₹${budgetPrefs.preferredDailyBudget.toInt()} / day", onClick = onNavigateToBudgetPreferences)
+                    ProfileSettingsRow(icon = Icons.Default.MonetizationOn, title = "Maximum Trip Budget", subtitle = "₹${budgetPrefs.maxTripBudget.toInt()} max limit", onClick = onNavigateToBudgetPreferences)
+                    ProfileSettingsRow(icon = Icons.Default.Hotel, title = "Preferred Hotel Budget", subtitle = "₹${budgetPrefs.hotelBudgetPerNight} / night", onClick = onNavigateToBudgetPreferences)
+                    ProfileSettingsRow(icon = Icons.Default.DirectionsBus, title = "Preferred Transport", subtitle = budgetPrefs.preferredTransport, onClick = onNavigateToBudgetPreferences)
                 }
             }
 
@@ -190,10 +183,15 @@ fun ProfileScreen(
                 Column {
                     Text("DEFAULT TRAVEL SETTINGS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.height(6.dp))
-                    ProfileSettingsRow(icon = Icons.Default.Place, title = "Starting Location", badgeText = "Chennai", onClick = {})
-                    ProfileSettingsRow(icon = Icons.Default.Group, title = "Default Travelers", badgeText = "2 Adults", onClick = {})
-                    ProfileSettingsRow(icon = Icons.Default.AttachMoney, title = "Preferred Currency", badgeText = "INR ₹", onClick = onNavigateToLanguage)
-                    ProfileSettingsRow(icon = Icons.Default.Language, title = "Preferred Language", badgeText = "English", onClick = onNavigateToLanguage)
+                    ProfileSettingsRow(
+                        icon = Icons.Default.Place,
+                        title = "Starting Location",
+                        badgeText = userProfile.homeLocation.ifBlank { "Set Location" },
+                        onClick = { showEditProfileModal = true }
+                    )
+                    ProfileSettingsRow(icon = Icons.Default.Group, title = "Default Travelers", badgeText = "${userProfile.defaultTravelers} Adults", onClick = {})
+                    ProfileSettingsRow(icon = Icons.Default.AttachMoney, title = "Preferred Currency", badgeText = userProfile.preferredCurrency, onClick = onNavigateToLanguage)
+                    ProfileSettingsRow(icon = Icons.Default.Language, title = "Preferred Language", badgeText = selectedLanguage, onClick = onNavigateToLanguage)
                 }
             }
 
@@ -202,10 +200,14 @@ fun ProfileScreen(
                 Column {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("MY PACKING LISTS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        TextButton(onClick = {}) { Text("VIEW LISTS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
+                        TextButton(onClick = onNavigateToTrips) { Text("VIEW LISTS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
                     }
-                    ProfileSettingsRow(icon = Icons.Default.Luggage, title = "Weekend Trip", subtitle = "6 / 8 items packed", onClick = {})
-                    ProfileSettingsRow(icon = Icons.Default.BeachAccess, title = "Beach Trip", subtitle = "5 / 7 items packed", onClick = {})
+                    ProfileSettingsRow(
+                        icon = Icons.Default.Luggage,
+                        title = "Trip Packing Checklist",
+                        subtitle = if (userTrips.isEmpty()) "No active trip checklists yet" else "${userTrips.size} saved trip checklists",
+                        onClick = onNavigateToTrips
+                    )
                 }
             }
 
@@ -214,10 +216,10 @@ fun ProfileScreen(
                 Column {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("TRAVEL DOCUMENTS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        TextButton(onClick = {}) { Text("MANAGE", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
+                        TextButton(onClick = onNavigateToTrips) { Text("MANAGE", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
                     }
-                    ProfileSettingsRow(icon = Icons.Default.Description, title = "Tickets & Reservations", badgeText = "Local Storage", onClick = {})
-                    ProfileSettingsRow(icon = Icons.Default.Badge, title = "ID Proof & Insurance", badgeText = "Encrypted", onClick = {})
+                    ProfileSettingsRow(icon = Icons.Default.Description, title = "Tickets & Reservations", badgeText = "Local Storage", onClick = onNavigateToTrips)
+                    ProfileSettingsRow(icon = Icons.Default.Badge, title = "ID Proof & Insurance", badgeText = "Encrypted", onClick = onNavigateToTrips)
                 }
             }
 
@@ -230,19 +232,31 @@ fun ProfileScreen(
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text("Trip Reminders", style = MaterialTheme.typography.bodyMedium)
-                                Switch(checked = tripReminders, onCheckedChange = { tripReminders = it })
+                                Switch(
+                                    checked = notificationPrefs.tripReminders,
+                                    onCheckedChange = { viewModel.updateNotificationSettings(notificationPrefs.copy(tripReminders = it)) }
+                                )
                             }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text("Hotel Price Alerts", style = MaterialTheme.typography.bodyMedium)
-                                Switch(checked = priceAlerts, onCheckedChange = { priceAlerts = it })
+                                Switch(
+                                    checked = notificationPrefs.hotelPriceAlerts,
+                                    onCheckedChange = { viewModel.updateNotificationSettings(notificationPrefs.copy(hotelPriceAlerts = it)) }
+                                )
                             }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text("Weather Alerts", style = MaterialTheme.typography.bodyMedium)
-                                Switch(checked = weatherAlerts, onCheckedChange = { weatherAlerts = it })
+                                Switch(
+                                    checked = notificationPrefs.weatherAlerts,
+                                    onCheckedChange = { viewModel.updateNotificationSettings(notificationPrefs.copy(weatherAlerts = it)) }
+                                )
                             }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text("Safety Alerts", style = MaterialTheme.typography.bodyMedium)
-                                Switch(checked = safetyAlerts, onCheckedChange = { safetyAlerts = it })
+                                Switch(
+                                    checked = notificationPrefs.safetyAlerts,
+                                    onCheckedChange = { viewModel.updateNotificationSettings(notificationPrefs.copy(safetyAlerts = it)) }
+                                )
                             }
                         }
                     }
@@ -296,7 +310,10 @@ fun ProfileScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f).padding(end = 12.dp)
+                        ) {
                             Icon(Icons.Default.Shield, contentDescription = null, tint = Color(0xFFFF5252))
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
@@ -307,9 +324,10 @@ fun ProfileScreen(
                         Button(
                             onClick = onNavigateToEmergencyContacts,
                             shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF5252))
                         ) {
-                            Text("OPEN", fontWeight = FontWeight.Bold, color = Color.White)
+                            Text("OPEN", fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -409,31 +427,33 @@ fun ProfileScreen(
 
     // Edit Profile Modal
     if (showEditProfileModal) {
-        var editName by remember { mutableStateOf(userProfile.name) }
-        var editEmail by remember { mutableStateOf(userProfile.email) }
-        var editPhone by remember { mutableStateOf(userProfile.phone) }
+        var editName by remember(userProfile) { mutableStateOf(userProfile.name) }
+        var editEmail by remember(userProfile) { mutableStateOf(userProfile.email) }
+        var editPhone by remember(userProfile) { mutableStateOf(userProfile.phone) }
+        var editHomeLocation by remember(userProfile) { mutableStateOf(userProfile.homeLocation) }
 
         AlertDialog(
             onDismissRequest = { showEditProfileModal = false },
             title = { Text("EDIT PROFILE", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = editName, onValueChange = { editName = it }, label = { Text("Full Name") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = editEmail, onValueChange = { editEmail = it }, label = { Text("Email") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = editPhone, onValueChange = { editPhone = it }, label = { Text("Phone Number") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = editName, onValueChange = { editName = it }, label = { Text("Full Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = editEmail, onValueChange = { editEmail = it }, label = { Text("Email") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = editPhone, onValueChange = { editPhone = it }, label = { Text("Phone Number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = editHomeLocation, onValueChange = { editHomeLocation = it }, label = { Text("Home Location (City, State)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
                         if (editName.isNotBlank() && editEmail.isNotBlank()) {
-                            userProfile = userProfile.copy(name = editName, email = editEmail, phone = editPhone)
+                            viewModel.updateProfile(editName, editEmail, editPhone, editHomeLocation)
                             showEditProfileModal = false
                             Toast.makeText(context, "Profile updated successfully!", Toast.LENGTH_SHORT).show()
                         }
                     }
                 ) {
-                    Text("SAVE CHANGES", fontWeight = FontWeight.Bold)
+                    Text("SAVE CHANGES", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
             },
             dismissButton = {

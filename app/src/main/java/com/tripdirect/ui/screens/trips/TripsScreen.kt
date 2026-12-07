@@ -17,11 +17,40 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tripdirect.data.model.*
+import com.tripdirect.viewmodel.ProfileViewModel
+
+private fun UserTripSummary.toFullTrip(homeLocation: String): FullTrip {
+    val origin = homeLocation.substringBefore(",").trim().ifBlank { "Home" }
+    val dateParts = dates.split("-").map { it.trim() }
+    val startDateText = dateParts.getOrNull(0).orEmpty().ifBlank { dates }
+    val endDateText = dateParts.getOrNull(1).orEmpty().ifBlank { "${durationDays}D" }
+    val estimated = estimatedBudget.toInt().coerceAtLeast(0)
+    val pkgCost = if (estimated > 0) (estimated * 1.25).toInt() else 0
+    val dest = title.trim().ifBlank { "Trip" }
+
+    return FullTrip(
+        id = id,
+        destination = dest,
+        startLocation = origin,
+        startDate = startDateText,
+        endDate = endDateText,
+        travelers = travelersCount,
+        budget = estimated,
+        estimatedCost = estimated,
+        status = status.uppercase(),
+        imageUrl = DestinationImageProvider.getDestinationImage(dest),
+        packageCost = pkgCost,
+        planningCompletedPercentage = if (status.equals("COMPLETED", ignoreCase = true)) 100 else 75,
+        daysUntilStart = if (status.equals("UPCOMING", ignoreCase = true)) 7 else 0
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TripsScreen(
+    profileViewModel: ProfileViewModel = viewModel(),
     onNavigateToHotels: () -> Unit = {},
     onNavigateToTransport: () -> Unit = {},
     onNavigateToPlaces: () -> Unit = {},
@@ -35,42 +64,17 @@ fun TripsScreen(
 ) {
     val context = LocalContext.current
 
-    // Sample Sample Data initialization matching user specifications
-    val sampleHotel = HotelItem(
-        id = "h1",
-        name = "Ooty View Resort",
-        destination = "Ooty",
-        imageUrl = TripImages.RESORT_HOTEL,
-        rating = 4.3,
-        pricePerNight = 1500,
-        distance = "2.4 km from Ooty Lake",
-        facilities = listOf("Breakfast", "Wi-Fi", "Parking")
-    )
+    LaunchedEffect(Unit) {
+        profileViewModel.loadProfileData()
+    }
 
-    val sampleAttractions = listOf(
-        AttractionItem("a1", "Ooty Lake", "Ooty", TripImages.OOTY_LAKE, 4.5, 50, "2.1 km", "9 AM - 6 PM"),
-        AttractionItem("a2", "Tea Gardens", "Ooty", TripImages.TEA_GARDEN, 4.7, 0, "5.2 km", "8 AM - 5 PM"),
-        AttractionItem("a3", "Doddabetta Peak", "Ooty", TripImages.DODDABETTA, 4.6, 20, "8.4 km", "9 AM - 5:30 PM")
-    )
+    val tripSummaries by profileViewModel.trips.collectAsState()
+    val userProfile by profileViewModel.profile.collectAsState()
+    val savedPlacesList by profileViewModel.savedPlaces.collectAsState()
 
-    val sampleRestaurants = listOf(
-        RestaurantItem("r1", "Earl's Secret", 4.4, "₹₹", "1.3 km", "South Indian • Cafe", TripImages.RESTAURANT_FOOD),
-        RestaurantItem("r2", "Hyderabadi Biryani House", 4.2, "₹", "2.0 km", "Indian • Mughlai", TripImages.SOUTH_INDIAN_FOOD)
-    )
-
-    val sampleExpenses = listOf(
-        ExpenseItem("Transportation", 2500, "🚌"),
-        ExpenseItem("Hotel", 3000, "🏨"),
-        ExpenseItem("Food", 1500, "🍴"),
-        ExpenseItem("Activities", 500, "🎟️"),
-        ExpenseItem("Local Transport", 1000, "🛺")
-    )
-
-    val sampleItinerary = listOf(
-        ItineraryDayItem(1, "Arrival & Sightseeing", listOf("🚗 Chennai → Ooty", "🏨 Hotel Check-in", "📍 Ooty Lake", "🍴 Local Dinner")),
-        ItineraryDayItem(2, "Nature & Peaks", listOf("🌿 Botanical Garden", "🍵 Tea Museum", "⛰️ Doddabetta Peak")),
-        ItineraryDayItem(3, "Coonoor & Departure", listOf("🌄 Coonoor Sightseeing", "🚗 Return to Chennai"))
-    )
+    val tripsList = remember(tripSummaries, userProfile.homeLocation) {
+        tripSummaries.map { it.toFullTrip(userProfile.homeLocation) }
+    }
 
     val samplePacking = remember {
         mutableStateListOf(
@@ -84,169 +88,9 @@ fun TripsScreen(
     }
 
     val sampleDocs = remember {
-        mutableStateListOf(
-            TravelDocumentItem("d1", "Train Ticket", "Tickets"),
-            TravelDocumentItem("d2", "Resort Confirmation", "Hotel Reservation"),
-            TravelDocumentItem("d3", "Aadhaar / Passport", "ID Proof"),
-            TravelDocumentItem("d4", "Travel Cover Policy", "Travel Insurance")
-        )
+        mutableStateListOf<TravelDocumentItem>()
     }
 
-    var savedPlaces by remember {
-        mutableStateOf(
-            listOf(
-                "Ooty Lake" to true,
-                "Tea Gardens" to true,
-                "Coonoor" to true
-            )
-        )
-    }
-
-    val ootyTrip = FullTrip(
-        id = "t1",
-        destination = "Ooty",
-        startLocation = "Chennai",
-        startDate = "Aug 20",
-        endDate = "Aug 23",
-        travelers = 2,
-        budget = 10000,
-        estimatedCost = 8500,
-        status = "UPCOMING",
-        imageUrl = TripImages.OOTY,
-        packageCost = 12000,
-        planningCompletedPercentage = 80,
-        daysUntilStart = 9,
-        hotel = sampleHotel,
-        attractions = sampleAttractions,
-        restaurants = sampleRestaurants,
-        itinerary = sampleItinerary,
-        expenses = sampleExpenses,
-        routeSteps = listOf("Chennai", "Ooty", "Hotel", "Ooty Lake", "Doddabetta", "Coonoor"),
-        packingChecklist = samplePacking,
-        documents = sampleDocs
-    )
-
-    val kodaikanalTrip = FullTrip(
-        id = "t2",
-        destination = "Kodaikanal",
-        startLocation = "Chennai",
-        startDate = "Sep 15",
-        endDate = "Sep 18",
-        travelers = 2,
-        budget = 11000,
-        estimatedCost = 9200,
-        status = "UPCOMING",
-        imageUrl = TripImages.KODAIKANAL,
-        packageCost = 13500,
-        planningCompletedPercentage = 60,
-        daysUntilStart = 35
-    )
-
-    val pondicherryTrip = FullTrip(
-        id = "t3",
-        destination = "Pondicherry",
-        startLocation = "Chennai",
-        startDate = "Jul 10",
-        endDate = "Jul 12",
-        travelers = 1,
-        budget = 6000,
-        estimatedCost = 4800,
-        status = "COMPLETED",
-        imageUrl = TripImages.PONDICHERRY
-    )
-
-    val munnarTrip = FullTrip(
-        id = "t4",
-        destination = "Munnar",
-        startLocation = "Chennai",
-        startDate = "Oct 05",
-        endDate = "Oct 08",
-        travelers = 2,
-        budget = 12000,
-        estimatedCost = 9800,
-        status = "UPCOMING",
-        imageUrl = TripImages.MUNNAR
-    )
-
-    val goaTrip = FullTrip(
-        id = "t5",
-        destination = "Goa",
-        startLocation = "Chennai",
-        startDate = "Nov 12",
-        endDate = "Nov 16",
-        travelers = 4,
-        budget = 18000,
-        estimatedCost = 14500,
-        status = "UPCOMING",
-        imageUrl = DestinationImageProvider.GOA
-    )
-
-    val jaipurTrip = FullTrip(
-        id = "t6",
-        destination = "Jaipur, Rajasthan",
-        startLocation = "Delhi",
-        startDate = "Dec 01",
-        endDate = "Dec 04",
-        travelers = 2,
-        budget = 16000,
-        estimatedCost = 13200,
-        status = "UPCOMING",
-        imageUrl = DestinationImageProvider.JAIPUR
-    )
-
-    val agraTrip = FullTrip(
-        id = "t7",
-        destination = "Agra",
-        startLocation = "Delhi",
-        startDate = "Dec 05",
-        endDate = "Dec 06",
-        travelers = 2,
-        budget = 7000,
-        estimatedCost = 5500,
-        status = "UPCOMING",
-        imageUrl = DestinationImageProvider.AGRA
-    )
-
-    val manaliTrip = FullTrip(
-        id = "t8",
-        destination = "Manali",
-        startLocation = "Chandigarh",
-        startDate = "Jan 10",
-        endDate = "Jan 15",
-        travelers = 2,
-        budget = 22000,
-        estimatedCost = 18000,
-        status = "UPCOMING",
-        imageUrl = DestinationImageProvider.MANALI
-    )
-
-    val coorgTrip = FullTrip(
-        id = "t9",
-        destination = "Coorg, Karnataka",
-        startLocation = "Bengaluru",
-        startDate = "Feb 14",
-        endDate = "Feb 16",
-        travelers = 2,
-        budget = 10000,
-        estimatedCost = 8200,
-        status = "UPCOMING",
-        imageUrl = DestinationImageProvider.COORG
-    )
-
-    val alleppeyTrip = FullTrip(
-        id = "t10",
-        destination = "Alleppey",
-        startLocation = "Kochi",
-        startDate = "Mar 01",
-        endDate = "Mar 03",
-        travelers = 2,
-        budget = 14000,
-        estimatedCost = 11500,
-        status = "COMPLETED",
-        imageUrl = DestinationImageProvider.ALLEPPEY
-    )
-
-    val tripsList = remember { mutableStateListOf(ootyTrip, kodaikanalTrip, pondicherryTrip, munnarTrip, goaTrip, jaipurTrip, agraTrip, manaliTrip, coorgTrip, alleppeyTrip) }
     var selectedTab by remember { mutableStateOf("All") }
     var searchQuery by remember { mutableStateOf("") }
 
@@ -284,7 +128,7 @@ fun TripsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(
                             text = "MY TRIPS",
                             style = MaterialTheme.typography.headlineMedium,
@@ -304,7 +148,7 @@ fun TripsScreen(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add Trip", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        Text("Add Trip", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
                 }
 
@@ -331,17 +175,22 @@ fun TripsScreen(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 // Section Filter Chips: All, Upcoming, Ongoing, Completed
-                Row(
+                LazyRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf("All", "Upcoming", "Ongoing", "Completed").forEach { tab ->
+                    items(listOf("All", "Upcoming", "Ongoing", "Completed")) { tab ->
+                        val count = if (tab == "All") tripsList.size else tripsList.count { it.status.equals(tab, ignoreCase = true) }
                         FilterChip(
                             selected = selectedTab.equals(tab, ignoreCase = true),
                             onClick = { selectedTab = tab },
                             label = {
-                                val count = if (tab == "All") tripsList.size else tripsList.count { it.status.equals(tab, ignoreCase = true) }
-                                Text("$tab ($count)", fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = "$tab ($count)",
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                             },
                             shape = RoundedCornerShape(12.dp)
                         )
@@ -499,15 +348,17 @@ fun TripsScreen(
                     }
 
                     // 18. Saved Places
-                    item {
-                        SavedPlacesSection(
-                            savedPlaces = savedPlaces,
-                            onToggleSave = { placeName ->
-                                savedPlaces = savedPlaces.map {
-                                    if (it.first == placeName) it.first to !it.second else it
+                    if (savedPlacesList.isNotEmpty()) {
+                        item {
+                            SavedPlacesSection(
+                                savedPlaces = savedPlacesList.map { it.name to true },
+                                onToggleSave = { placeName ->
+                                    savedPlacesList.firstOrNull { it.name == placeName }?.let {
+                                        profileViewModel.removeSavedPlace(it.id)
+                                    }
                                 }
-                            }
-                        )
+                            )
+                        }
                     }
 
                     // 19. Recent Searches
@@ -572,7 +423,7 @@ fun TripsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        tripsList.remove(selectedTripForAction)
+                        selectedTripForAction?.let { profileViewModel.deleteTrip(it.id) }
                         showDeleteDialog = false
                         Toast.makeText(context, "Trip deleted", Toast.LENGTH_SHORT).show()
                     }
@@ -590,9 +441,10 @@ fun TripsScreen(
 
     // 24. Edit Trip Dialog
     if (showEditDialog && selectedTripForAction != null) {
-        var editDestination by remember { mutableStateOf(selectedTripForAction?.destination ?: "") }
-        var editDates by remember { mutableStateOf("${selectedTripForAction?.startDate} - ${selectedTripForAction?.endDate}") }
-        var editTravelers by remember { mutableStateOf(selectedTripForAction?.travelers?.toString() ?: "2") }
+        val actionTrip = selectedTripForAction!!
+        var editDestination by remember(actionTrip) { mutableStateOf(actionTrip.destination) }
+        var editDates by remember(actionTrip) { mutableStateOf("${actionTrip.startDate} - ${actionTrip.endDate}") }
+        var editTravelers by remember(actionTrip) { mutableStateOf(actionTrip.travelers.toString()) }
 
         AlertDialog(
             onDismissRequest = { showEditDialog = false },
@@ -622,12 +474,14 @@ fun TripsScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        val index = tripsList.indexOfFirst { it.id == selectedTripForAction?.id }
-                        if (index != -1) {
-                            val current = tripsList[index]
-                            tripsList[index] = current.copy(
-                                destination = editDestination,
-                                travelers = editTravelers.toIntOrNull() ?: current.travelers
+                        val existingSummary = tripSummaries.firstOrNull { it.id == actionTrip.id }
+                        if (existingSummary != null) {
+                            profileViewModel.updateTrip(
+                                existingSummary.copy(
+                                    title = editDestination.trim().ifBlank { existingSummary.title },
+                                    dates = editDates.trim().ifBlank { existingSummary.dates },
+                                    travelersCount = editTravelers.toIntOrNull() ?: existingSummary.travelersCount
+                                )
                             )
                         }
                         showEditDialog = false
