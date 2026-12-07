@@ -13,3 +13,16 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# --- added for deployment ---
+backend/.env
+backend/venv/
+backend/*.db
+backend/uploads/
+__pycache__/
+*.pyc
+*.jks
+*.keystore
+keystore.properties
+.kotlin/
+/app/build

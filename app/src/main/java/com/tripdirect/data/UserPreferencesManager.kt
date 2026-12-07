@@ -39,6 +39,8 @@ class UserPreferencesManager(private val context: Context) {
         const val DEFAULT_BACKEND_URL = "http://10.0.2.2:8000/"
 
         fun getDefaultBackendUrl(): String {
+            // Release builds always default to the hosted production backend.
+            if (!com.tripdirect.BuildConfig.DEBUG) return com.tripdirect.BuildConfig.PROD_BACKEND_URL
             return try {
                 if (isEmulator()) DEFAULT_BACKEND_URL else "http://127.0.0.1:8000/"
             } catch (e: Throwable) {

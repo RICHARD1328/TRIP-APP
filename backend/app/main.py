@@ -31,8 +31,8 @@ app = FastAPI(
 # Enable CORS for Android client development (emulator 10.0.2.2, localhost, etc.)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=settings.cors_origins_list,
+    allow_credentials=settings.cors_origins_list != ["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )

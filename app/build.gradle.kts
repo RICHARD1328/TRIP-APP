@@ -20,6 +20,18 @@ val placesApiKey = localProperties.getProperty("PLACES_API_KEY")
     ?: localProperties.getProperty("GOOGLE_MAPS_API_KEY")
     ?: mapsApiKey
 
+// Production backend URL (set PROD_BACKEND_URL in local.properties or as a Gradle property)
+val prodBackendUrl = (localProperties.getProperty("PROD_BACKEND_URL")
+    ?: (project.findProperty("PROD_BACKEND_URL") as String?)
+    ?: "https://tripdirect-api.onrender.com/").let { if (it.endsWith("/")) it else "$it/" }
+
+// Release signing (keystore.properties is git-ignored)
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
+}
+
 android {
     namespace = "com.tripdirect"
     compileSdk = 36
@@ -33,10 +45,30 @@ android {
         buildConfigField("String", "MAPS_API_KEY", "\"$mapsApiKey\"")
         buildConfigField("String", "PLACES_API_KEY", "\"$placesApiKey\"")
         manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
+        buildConfigField("String", "PROD_BACKEND_URL", "\"$prodBackendUrl\"")
+    }
+
+    signingConfigs {
+        if (keystorePropertiesFile.exists()) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            manifestPlaceholders["usesCleartextTraffic"] = "true"
+        }
         release {
+            // Release builds talk to the backend over HTTPS only.
+            manifestPlaceholders["usesCleartextTraffic"] = "false"
+            if (keystorePropertiesFile.exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
